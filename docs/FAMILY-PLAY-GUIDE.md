@@ -7,17 +7,40 @@ How Ken can best play this with kids (and the real dogs Cocoa & Cheddar).
 
 ## Launch (exact steps)
 
+### Apple TV (preferred for the living room)
+
+**One-time setup**
+
+1. Unity Hub → Unity 6 LTS → **Add Modules** → **Apple TV Build Support**.
+2. Install **Xcode 26.3**, open once, accept the license. Sign into
+   **Xcode → Settings → Apple Accounts** as `kenneth.chapman@gmail.com` (Personal Team
+   `F5ZZA7DVR5`).
+3. Pair the Apple TV: TV **Settings → Remotes and Devices → Remote App and Devices** → Mac
+   **Xcode → Window → Devices and Simulators** → Pair (same Wi‑Fi).
+4. Pair MFi / Xbox / PlayStation controllers **to the Apple TV**.
+
+**Every family night (one command)**
+
+```bash
+./scripts/install-to-appletv.sh
+```
+
+Free Personal Team installs expire about every **7 days** — just re-run that command. Details:
+[`APPLE-TV.md`](APPLE-TV.md).
+
+### Mac editor / packaged build
+
 1. Open Unity Hub → add `unity/CheddarAndCocoa` → Unity 6 LTS.
 2. Open `Assets/Scenes/ArenaScene.unity` and press **Play**.
 3. Or launch a packaged build: `unity/builds/dev/CheddarAndCocoa-Arena.app` (macOS).
 
 Cold start lands on the mission picker. **Puppy Mode defaults ON** (longer clocks, softer
 hazards, wider bark ranges, earlier help). Turn it off later in Pause → **PUPPY** for teens/adults
-who want the sharper challenge.
+who want the sharper challenge. On Apple TV, Buddy Pad auto-enables when only one pad is paired.
 
 ## Best first night (Family Night)
 
-Press **F10** on the mission select screen, or Pause and keep Puppy Mode on while hosting:
+On Apple TV press **LB / L1**. On the Mac editor, **F10** or **LB** also works. Keep Puppy Mode on:
 
 | Order | Mission | Who should play what | Why |
 | --- | --- | --- | --- |
@@ -32,21 +55,29 @@ keeps the playlist order automatically.
 
 ## Controllers
 
+Everything on Apple TV (menus, mission picker, Pause toggles, Family Night, Next) is controller /
+Siri Remote only — no keyboard or mouse.
+
 ### Ideal: two pads (true couch co-op)
 
 - **P1 / left pad → Cheddar** (golden chaos puppy)
 - **P2 / right pad → Cocoa** (chocolate spot queen)
 - Left stick moves · **Y** bark · **X** interact · **A** jump · **B** wrestle
+- **LB** starts Family Night · **Start** pauses · stick/D-pad navigates UI · **A** confirms
 
 ### Only one pad: Buddy Pad
 
-Pause → turn **BUDDY PAD: ON**.
+On Apple TV this turns on automatically for a single pad. Otherwise Pause → **BUDDY PAD: ON**.
 
 - **Left stick + LB/LT** = Cheddar (bark / interact)
 - **Right stick + RB/RT** = Cocoa (bark / interact)
 - D-pad up/down helps Cheddar jump/wrestle; d-pad right jumps Cocoa
 
-Or split keyboard: WASD+Space/E for Cheddar, Arrows+Enter/R-Shift for Cocoa (Slash jump, Quote wrestle).
+### Siri Remote fallback
+
+Touch surface = stick/D-pad · click = **A** · Menu = back / leave from mission select.
+
+Mac editor only: WASD+Space/E for Cheddar, Arrows+Enter/R-Shift for Cocoa (Slash jump, Quote wrestle).
 
 ## House rules that make it funnier
 

@@ -44,6 +44,8 @@ These documents govern current decisions and work:
   fallback plan, and acceptance checklist for the family-facing couch session.
 - [Family Play Guide](FAMILY-PLAY-GUIDE.md) — how Ken plays with kids: Family Night, Puppy Mode,
   Buddy Pad, house rules, and challenge ideas.
+- [Apple TV](APPLE-TV.md) — tvOS one-time setup, Personal Team signing, and
+  `./scripts/install-to-appletv.sh`.
 - [Local Codex Handoff](LOCAL-CODEX-HANDOFF.md) — agent execution contract.
 
 ## OPERATIONAL REFERENCE

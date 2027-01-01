@@ -279,8 +279,7 @@ namespace CheddarAndCocoa.Game
             _controlsHint = NewText("ControlsHint", _canvasRoot.transform, 19f,
                 new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.Center);
             Place(_controlsHint.rectTransform, 32f, 24f, ReferenceWidth - 64f, 26f);
-            _controlsHint.text =
-                "D-pad / arrows choose  •  A / Enter starts  •  Y Recommended  •  F10 Family Night";
+            _controlsHint.text = TvPresentation.LivingRoomControlsHint;
 
             _sessionStats = NewText("SessionStats", _canvasRoot.transform, 18f,
                 new Color(0.72f, 0.82f, 0.88f), TextAlignmentOptions.Center);
@@ -1049,7 +1048,7 @@ namespace CheddarAndCocoa.Game
         {
             RectTransform rect = NewRect(name, parent);
             var text = rect.gameObject.AddComponent<TextMeshProUGUI>();
-            text.fontSize = size;
+            text.fontSize = size + TvPresentation.FontBump;
             text.color = color;
             text.alignment = alignment;
             text.fontStyle = style;
@@ -1057,12 +1056,27 @@ namespace CheddarAndCocoa.Game
             return text;
         }
 
+        private static float SafePadX =>
+            TvPresentation.UseTelevisionSafeArea ? ReferenceWidth * TvPresentation.DefaultSafeInsetFraction : 0f;
+
+        private static float SafePadY =>
+            TvPresentation.UseTelevisionSafeArea ? ReferenceHeight * TvPresentation.DefaultSafeInsetFraction : 0f;
+
         private static void Place(RectTransform rect, float x, float y, float width, float height)
         {
+            // Inset the whole picker into the TV overscan-safe rectangle on Apple TV.
+            float padX = SafePadX;
+            float padY = SafePadY;
+            float maxWidth = Mathf.Max(1f, ReferenceWidth - padX * 2f);
+            float maxHeight = Mathf.Max(1f, ReferenceHeight - padY * 2f);
+            float clampedWidth = Mathf.Min(width, maxWidth);
+            float clampedHeight = Mathf.Min(height, maxHeight);
+            float clampedX = Mathf.Clamp(x, 0f, maxWidth - clampedWidth);
+            float clampedY = Mathf.Clamp(y, 0f, maxHeight - clampedHeight);
             rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(x, -y);
-            rect.sizeDelta = new Vector2(width, height);
+            rect.anchoredPosition = new Vector2(padX + clampedX, -(padY + clampedY));
+            rect.sizeDelta = new Vector2(clampedWidth, clampedHeight);
         }
 
         private static void Stretch(RectTransform rect, float inset = 0f)

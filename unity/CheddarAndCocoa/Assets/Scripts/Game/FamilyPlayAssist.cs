@@ -35,7 +35,7 @@ namespace CheddarAndCocoa.Game
         };
 
         public static string FamilyNightShortcutLabel =>
-            "Family Night: F10 starts Backyard → Kitchen → Weenies → Walkies → Pee";
+            "Family Night: LB / F10 starts Backyard → Kitchen → Weenies → Walkies → Pee";
 
         public static bool IsFamilyNightMission(GameManager.MissionVariant variant)
         {
