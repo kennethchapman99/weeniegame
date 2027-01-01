@@ -93,6 +93,9 @@ namespace CheddarAndCocoa.Game
             label ??= string.Empty;
             switch (kind)
             {
+                case GameManager.JuiceFeedbackKind.BarkBurst:
+                    // Barks were previously silent visually; kids need a pop the moment a bark lands.
+                    return FinalGameplayArt.BarkBurst;
                 case GameManager.JuiceFeedbackKind.ScoreDelta:
                     return scoreDelta >= 0 ? FinalGameplayArt.PickupSparkle : FinalGameplayArt.FailPuff;
                 case GameManager.JuiceFeedbackKind.SuccessPop:

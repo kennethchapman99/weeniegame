@@ -1,7 +1,8 @@
 # Difficulty Framework
 
-> **Status: DEFERRED.** Difficulty expansion waits for human couch-playtest evidence and the
-> Operation Pee Break acceptance gate.
+> **Status: PARTIAL.** Session-scoped **Puppy Mode** (2027-01-01) is the first shipped difficulty
+> assist: longer clocks, softer hazard timing/speed, wider ranges, halved penalties, earlier
+> guidance. Full star-target and per-mission axis expansion can still wait on more couch evidence.
 
 Goal: increase mastery without increasing frustration.
 

@@ -29,9 +29,10 @@ namespace CheddarAndCocoa.Game
         private Sprite _hudPanelFrame, _hudMissionTile, _hudMissionTileSelected, _hudBadgeFrame, _hudButtonPrimary, _hudOverlayPanel;
         private int _pauseSelection;
         private bool _pauseWasOpen;
-        public const string PlayerOwnershipLabel = "P1 Cheddar: WASD move, Space bark, E interact, L-Shift jump, Q wrestle  |  P2 Cocoa: Arrows move, Enter bark, R-Shift interact, R-Ctrl jump, R-Alt wrestle";
+        public const string PlayerOwnershipLabel = "P1 Cheddar: WASD move, Space bark, E interact, L-Shift jump, Q wrestle  |  P2 Cocoa: Arrows move, Enter bark, R-Shift interact, Slash jump, Quote wrestle";
         public const string PlayerIdentityLabel = "P1 CHEDDAR  •  P2 COCOA";
         public const string PadControlsLabel = "Switch-style: left stick moves  |  Y / West barks  |  X / North interacts  |  A / East jumps  |  B / South wrestles";
+        public const string BuddyPadControlsLabel = "Buddy Pad: L-stick+LB/LT = Cheddar  |  R-stick+RB/RT = Cocoa  •  Pause ▸ BUDDY PAD ON";
         public const int GameplayObjectiveFontSize = 28;
         public const int GameplayIdentityFontSize = 22;
         public const int GameplayStatusFontSize = 20;
@@ -218,8 +219,15 @@ namespace CheddarAndCocoa.Game
 
         private bool PauseHasActionRow =>
             _game != null && (_game.ActionTutorialAvailable || _game.FirstMissionControlStripAvailable);
-        private int PauseOptionCount => PauseHasActionRow ? 8 : 7;
-        private int PauseResumeIndex => PauseHasActionRow ? 5 : 4;
+        // Comfort row: Audio / Rumble / Shake / Guide / Puppy / Buddy (6), optional action row, then
+        // Resume / Mission Select / Quit (3).
+        private const int PauseComfortOptionCount = 6;
+        private int PauseOptionCount => PauseHasActionRow
+            ? PauseComfortOptionCount + 4
+            : PauseComfortOptionCount + 3;
+        private int PauseResumeIndex => PauseHasActionRow
+            ? PauseComfortOptionCount + 1
+            : PauseComfortOptionCount;
 
         private void Update()
         {
@@ -259,9 +267,11 @@ namespace CheddarAndCocoa.Game
             else if (option == 1) _game.SetRumbleEnabled(!_game.RumbleEnabled);
             else if (option == 2) _game.SetCameraShakeEnabled(!_game.CameraShakeEnabled);
             else if (option == 3) _game.SetButtonCoachEnabled(!_game.ButtonCoachEnabled);
+            else if (option == 4) _game.SetPuppyModeEnabled(!_game.PuppyModeEnabled);
+            else if (option == 5) _game.SetBuddyPadEnabled(!_game.BuddyPadEnabled);
             else
             {
-                int index = 4;
+                int index = PauseComfortOptionCount;
                 if (_game.ActionTutorialAvailable)
                 {
                     if (option == index)
@@ -832,7 +842,7 @@ namespace CheddarAndCocoa.Game
             DrawTintedRect(box, new Color(0.015f, 0.025f, 0.03f, 0.9f));
             GUI.Label(new Rect(box.x + 16f, box.y + 6f, box.width * 0.5f, 24f), "BUTTON GUIDE", _tutorialHeading);
             GUI.Label(new Rect(box.x + box.width * 0.5f - 16f, box.y + 8f, box.width * 0.5f, 22f),
-                "PAUSE ▸ GUIDE: OFF TO HIDE", _small);
+                _game.BuddyPadEnabled ? BuddyPadControlsLabel : "PAUSE ▸ GUIDE: OFF TO HIDE", _small);
 
             var roleOwner = _game.CoachRoleOwnerDog;
             const float colGap = 18f;
@@ -998,39 +1008,52 @@ namespace CheddarAndCocoa.Game
         {
             DrawGameplayHud();
             DrawTintedRect(new Rect(0f, 0f, VirtualWidth, VirtualHeight), new Color(0f, 0f, 0f, 0.62f));
-            var box = FitPanel(VirtualWidth, VirtualHeight, 660f, 450f);
+            var box = FitPanel(VirtualWidth, VirtualHeight, 720f, 520f);
             float w = box.width;
             float buttonWidth = Mathf.Min(260f, w - 40f);
             float buttonX = box.x + (w - buttonWidth) * 0.5f;
             DrawHudPanel(box);
-            GUI.Label(new Rect(box.x, box.y + 18f, w, 44f), "PAWSED", _big);
-            GUI.Label(new Rect(box.x + 30f, box.y + 64f, w - 60f, 30f),
+            GUI.Label(new Rect(box.x, box.y + 14f, w, 40f), "PAWSED", _big);
+            GUI.Label(new Rect(box.x + 30f, box.y + 54f, w - 60f, 26f),
                 "The tiny dog emergency is safely frozen.", _mid);
 
-            GUI.Label(new Rect(box.x + 30f, box.y + 104f, w - 60f, 28f), "COMFORT", _hud);
-            float settingGap = 10f;
+            GUI.Label(new Rect(box.x + 30f, box.y + 88f, w - 60f, 24f), "COMFORT", _hud);
+            float settingGap = 8f;
             float settingWidth = Mathf.Min(150f, (w - 60f - settingGap * 3f) / 4f);
             float settingX = box.x + (w - settingWidth * 4f - settingGap * 3f) * 0.5f;
-            if (DrawPauseButton(new Rect(settingX, box.y + 136f, settingWidth, 44f),
+            if (DrawPauseButton(new Rect(settingX, box.y + 116f, settingWidth, 40f),
                 $"AUDIO: {(_game.AudioEnabled ? "ON" : "OFF")}", 0))
                 ActivatePauseOption(0);
-            if (DrawPauseButton(new Rect(settingX + settingWidth + settingGap, box.y + 136f, settingWidth, 44f),
+            if (DrawPauseButton(new Rect(settingX + settingWidth + settingGap, box.y + 116f, settingWidth, 40f),
                 $"RUMBLE: {(_game.RumbleEnabled ? "ON" : "OFF")}", 1))
                 ActivatePauseOption(1);
-            if (DrawPauseButton(new Rect(settingX + (settingWidth + settingGap) * 2f, box.y + 136f, settingWidth, 44f),
+            if (DrawPauseButton(new Rect(settingX + (settingWidth + settingGap) * 2f, box.y + 116f, settingWidth, 40f),
                 $"SHAKE: {(_game.CameraShakeEnabled ? "ON" : "OFF")}", 2))
                 ActivatePauseOption(2);
-            if (DrawPauseButton(new Rect(settingX + (settingWidth + settingGap) * 3f, box.y + 136f, settingWidth, 44f),
+            if (DrawPauseButton(new Rect(settingX + (settingWidth + settingGap) * 3f, box.y + 116f, settingWidth, 40f),
                 $"GUIDE: {(_game.ButtonCoachEnabled ? "ON" : "OFF")}", 3))
                 ActivatePauseOption(3);
 
-            int actionIndex = 4;
+            float familyWidth = Mathf.Min(210f, (w - 60f - settingGap) * 0.5f);
+            float familyX = box.x + (w - familyWidth * 2f - settingGap) * 0.5f;
+            if (DrawPauseButton(new Rect(familyX, box.y + 164f, familyWidth, 40f),
+                $"PUPPY: {(_game.PuppyModeEnabled ? "ON" : "OFF")}", 4))
+                ActivatePauseOption(4);
+            if (DrawPauseButton(new Rect(familyX + familyWidth + settingGap, box.y + 164f, familyWidth, 40f),
+                $"BUDDY PAD: {(_game.BuddyPadEnabled ? "ON" : "OFF")}", 5))
+                ActivatePauseOption(5);
+            GUI.Label(new Rect(box.x + 30f, box.y + 208f, w - 60f, 22f),
+                "Puppy = kid-friendly timing  •  Buddy Pad = one controller, dual sticks", _resultHint);
+
+            int actionIndex = PauseComfortOptionCount;
+            float actionY = 236f;
             if (_game.ActionTutorialAvailable)
             {
                 string tutorialLabel = _game.ShowActionTutorial ? "Skip Tutorial" : "Replay Tutorial";
-                if (DrawPauseButton(new Rect(buttonX, box.y + 194f, buttonWidth, 40f), tutorialLabel, actionIndex))
+                if (DrawPauseButton(new Rect(buttonX, box.y + actionY, buttonWidth, 38f), tutorialLabel, actionIndex))
                     ActivatePauseOption(actionIndex);
                 actionIndex++;
+                actionY += 46f;
             }
             else if (_game.FirstMissionControlStripAvailable)
             {
@@ -1038,19 +1061,20 @@ namespace CheddarAndCocoa.Game
                 // "Show" once it has timed out/been skipped/had every verb used, so this ambient
                 // reminder is never a permanent dead end.
                 string stripLabel = _game.FirstMissionControlStripVisible ? "Skip Control Reminder" : "Show Control Reminder";
-                if (DrawPauseButton(new Rect(buttonX, box.y + 194f, buttonWidth, 40f), stripLabel, actionIndex))
+                if (DrawPauseButton(new Rect(buttonX, box.y + actionY, buttonWidth, 38f), stripLabel, actionIndex))
                     ActivatePauseOption(actionIndex);
                 actionIndex++;
+                actionY += 46f;
             }
 
-            if (DrawPauseButton(new Rect(buttonX, box.y + 252f, buttonWidth, 42f), "Resume", actionIndex))
+            if (DrawPauseButton(new Rect(buttonX, box.y + actionY, buttonWidth, 40f), "Resume", actionIndex))
                 ActivatePauseOption(actionIndex);
-            if (DrawPauseButton(new Rect(buttonX, box.y + 304f, buttonWidth, 42f), "Mission Select", actionIndex + 1))
+            if (DrawPauseButton(new Rect(buttonX, box.y + actionY + 48f, buttonWidth, 40f), "Mission Select", actionIndex + 1))
                 ActivatePauseOption(actionIndex + 1);
-            if (DrawPauseButton(new Rect(buttonX, box.y + 356f, buttonWidth, 42f), "Quit Game", actionIndex + 2))
+            if (DrawPauseButton(new Rect(buttonX, box.y + actionY + 96f, buttonWidth, 40f), "Quit Game", actionIndex + 2))
                 ActivatePauseOption(actionIndex + 2);
 
-            GUI.Label(new Rect(box.x + 24f, box.yMax - 38f, w - 48f, 24f),
+            GUI.Label(new Rect(box.x + 24f, box.yMax - 34f, w - 48f, 24f),
                 "D-pad / Arrows choose  •  A / Enter select  •  B / Start resumes", _resultHint);
         }
 

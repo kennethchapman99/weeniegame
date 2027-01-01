@@ -42,6 +42,8 @@ These documents govern current decisions and work:
   diegetic-guidance rules for Unity scene readability passes.
 - [Family Showcase Manual Test](FAMILY-SHOWCASE-MANUAL-TEST.md) — host script, mission order,
   fallback plan, and acceptance checklist for the family-facing couch session.
+- [Family Play Guide](FAMILY-PLAY-GUIDE.md) — how Ken plays with kids: Family Night, Puppy Mode,
+  Buddy Pad, house rules, and challenge ideas.
 - [Local Codex Handoff](LOCAL-CODEX-HANDOFF.md) — agent execution contract.
 
 ## OPERATIONAL REFERENCE

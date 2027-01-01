@@ -262,6 +262,7 @@ namespace CheddarAndCocoa.Game
         public string CouchTestFocusName => BuildMissionDefinition(CouchTestFocusVariant, _tuning).Name;
         public string CouchTestFocusLabel => $"COUCH TEST FOCUS: {CouchTestFocusName} - press F5 / P / Y to highlight";
         public string FamilyShowcaseShortcutLabel => "Showcase jumps: F7 Backyard | F6 Kitchen | F8 Weenies | F9 Walkies | F5 Pee";
+        public string FamilyNightShortcutLabel => FamilyPlayAssist.FamilyNightShortcutLabel;
         public State Phase { get; private set; } = State.Intro;
         public bool IsGameOver => Phase == State.GameOver;
         public bool IsLevelClear => Phase == State.LevelClear;
@@ -562,6 +563,28 @@ namespace CheddarAndCocoa.Game
         public bool AudioEnabled { get; private set; } = true;
         public bool RumbleEnabled { get; private set; } = true;
         public bool CameraShakeEnabled { get; private set; } = true;
+        /// <summary>
+        /// Kid-friendly session assist: longer clocks, softer hazards, wider bark/interact ranges,
+        /// halved penalties, and earlier struggle help. Session-scoped like the other Comfort toggles.
+        /// Defaults ON for family play; PlayMode suite sets <see cref="SuppressPuppyModeForTests"/>
+        /// so deterministic timing contracts stay pinned.
+        /// </summary>
+        public bool PuppyModeEnabled { get; private set; } = true;
+
+        /// <summary>
+        /// When true, Puppy Mode scalers stay inactive even if the session toggle is on. Used by the
+        /// PlayMode assembly setup so legacy timing/guidance tests keep their authored numbers.
+        /// </summary>
+        public static bool SuppressPuppyModeForTests;
+        /// <summary>
+        /// One-controller dual-stick co-op: left stick + L bumpers drive Cheddar; right stick + R
+        /// bumpers drive Cocoa. Ideal when the family only has one pad or wants pass-and-share play.
+        /// </summary>
+        public bool BuddyPadEnabled { get; private set; }
+        /// <summary>
+        /// When true, Mission Select / Continue prefers the Family Night playlist order after a clear.
+        /// </summary>
+        public bool FamilyNightActive { get; private set; }
 
         // Always-on couch coach: a persistent, glanceable "which button does what" legend for both
         // players, on by default so first-time couch players (Sue) never have to remember the pad
@@ -756,6 +779,7 @@ namespace CheddarAndCocoa.Game
             MissionPropArtAttachment.SetDebugGeometryVisible(PlaytestOverlayVisible);
 
             _playtestLog.Clear();
+            GamepadPlayerInput.BuddyPadMode = BuddyPadEnabled;
             _panic = gameObject.AddComponent<PanicMeter>();
             _roleTurnBeacon = gameObject.AddComponent<RoleTurnBeacon>();
             _roleTurnBeacon.Init();
@@ -795,18 +819,18 @@ namespace CheddarAndCocoa.Game
             rangeSprite: _rangeSprite,
             squirrelObject: SquirrelObject,
             predatorObject: PredatorObject,
-            squirrelMoveSpeed: _tuning.SquirrelMoveSpeed,
-            singleBarkSquirrelRange: _tuning.SingleBarkSquirrelRange,
+            squirrelMoveSpeed: FamilyPlayAssist.ScaleHazardSpeed(_tuning.SquirrelMoveSpeed, PuppyAssistActive),
+            singleBarkSquirrelRange: FamilyPlayAssist.ScaleRange(_tuning.SingleBarkSquirrelRange, PuppyAssistActive),
             singleBarkScareSeconds: _tuning.SingleBarkScareSeconds,
-            firstSquirrelBaseDelay: _tuning.FirstSquirrelBaseDelay,
-            firstSquirrelTroubleDelay: _tuning.FirstSquirrelTroubleDelay,
-            squirrelBaseDelay: _tuning.SquirrelBaseDelay,
-            squirrelTroubleDelay: _tuning.SquirrelTroubleDelay,
+            firstSquirrelBaseDelay: FamilyPlayAssist.ScaleHazardDelay(_tuning.FirstSquirrelBaseDelay, PuppyAssistActive),
+            firstSquirrelTroubleDelay: FamilyPlayAssist.ScaleHazardDelay(_tuning.FirstSquirrelTroubleDelay, PuppyAssistActive),
+            squirrelBaseDelay: FamilyPlayAssist.ScaleHazardDelay(_tuning.SquirrelBaseDelay, PuppyAssistActive),
+            squirrelTroubleDelay: FamilyPlayAssist.ScaleHazardDelay(_tuning.SquirrelTroubleDelay, PuppyAssistActive),
             itemScore: _mission.ItemScore,
             maxStolenFood: _mission.MaxStolenFood,
-            squirrelPenalty: _mission.SquirrelPenalty,
+            squirrelPenalty: FamilyPlayAssist.ScalePenalty(_mission.SquirrelPenalty, PuppyAssistActive),
             squirrelScareScore: _mission.SquirrelScareScore,
-            pancakeSquirrelPenalty: _tuning.PancakeSquirrelPenalty,
+            pancakeSquirrelPenalty: FamilyPlayAssist.ScalePenalty(_tuning.PancakeSquirrelPenalty, PuppyAssistActive),
             panicMeter: _panic,
             random: () => _rng,
             now: () => MissionNow,
@@ -903,6 +927,10 @@ namespace CheddarAndCocoa.Game
                 RequestAudioCue(ArenaFeedbackCatalog.UiButtonConfirm);
                 RequestAudioCue(ArenaFeedbackCatalog.UiMenuClose);
             }
+            // Leaving the curated playlist (or jumping to a non-family title) ends Family Night so
+            // ordinary Next routing resumes. Replay of the current family title keeps it armed.
+            if (FamilyNightActive && !FamilyPlayAssist.IsFamilyNightMission(variant))
+                FamilyNightActive = false;
             _mission = BuildMissionDefinition(variant, _tuning);
             BeginRound();
         }
@@ -1028,6 +1056,10 @@ namespace CheddarAndCocoa.Game
         public void ChooseNextMission()
         {
             RequestAudioCue(ArenaFeedbackCatalog.UiButtonConfirm);
+            // Family Night owns the playlist until it finishes - don't interrupt with the
+            // three-mission session-summary card mid-family showcase.
+            if (TryStartNextFamilyNightMission("Next")) return;
+
             if (SessionSummaryReady)
             {
                 LogPlaytestEvent("Next", "Session Summary");
@@ -1044,10 +1076,30 @@ namespace CheddarAndCocoa.Game
         public void ContinueSession()
         {
             RequestAudioCue(ArenaFeedbackCatalog.UiButtonConfirm);
+            if (TryStartNextFamilyNightMission("ContinueSession")) return;
+
             int current = _mission != null ? IndexOfMission(_mission.Variant) : _selectedMissionIndex;
             int next = NextUnfinishedMissionIndex(current);
             LogPlaytestEvent("ContinueSession", MissionOrder[next].ToString());
             StartMission(MissionOrder[next]);
+        }
+
+        private bool TryStartNextFamilyNightMission(string eventName)
+        {
+            if (!FamilyNightActive || _mission == null) return false;
+            int familyIndex = FamilyPlayAssist.IndexInFamilyNight(_mission.Variant);
+            if (familyIndex < 0) return false;
+            if (familyIndex >= FamilyPlayAssist.FamilyNightOrder.Length - 1)
+            {
+                FamilyNightActive = false;
+                LogPlaytestEvent(eventName, "FamilyNightComplete");
+                return false;
+            }
+
+            var next = FamilyPlayAssist.FamilyNightOrder[familyIndex + 1];
+            LogPlaytestEvent(eventName, $"FamilyNight/{next}");
+            StartMission(next);
+            return true;
         }
 
         public void ShowSessionSummary()
@@ -1112,6 +1164,37 @@ namespace CheddarAndCocoa.Game
         {
             ButtonCoachEnabled = enabled;
             LogPlaytestEvent("ButtonCoach", enabled ? "enabled" : "disabled");
+        }
+
+        public void SetPuppyModeEnabled(bool enabled)
+        {
+            PuppyModeEnabled = enabled;
+            LogPlaytestEvent("PuppyMode", enabled ? "enabled" : "disabled");
+        }
+
+        /// <summary>Effective kid-assist flag after the PlayMode suppress gate.</summary>
+        public bool PuppyAssistActive => PuppyModeEnabled && !SuppressPuppyModeForTests;
+
+        public void SetBuddyPadEnabled(bool enabled)
+        {
+            BuddyPadEnabled = enabled;
+            GamepadPlayerInput.BuddyPadMode = enabled;
+            LogPlaytestEvent("BuddyPad", enabled ? "enabled" : "disabled");
+        }
+
+        public void StartFamilyNight()
+        {
+            FamilyNightActive = true;
+            SelectMission(FamilyPlayAssist.FamilyNightOrder[0]);
+            LogPlaytestEvent("FamilyNight", "started");
+            StartSelectedMission();
+        }
+
+        public void SelectFamilyNightMission()
+        {
+            FamilyNightActive = true;
+            SelectMission(FamilyPlayAssist.FamilyNightOrder[0]);
+            LogPlaytestEvent("FamilyNight", "highlighted");
         }
 
         /// <summary>
@@ -1466,7 +1549,7 @@ namespace CheddarAndCocoa.Game
         {
             if (_mission == null) _mission = BuildMissionDefinition(startingMission, _tuning);
             CurrentFlow = FlowState.Playing;
-            roundDuration = _mission.RoundSeconds;
+            roundDuration = FamilyPlayAssist.ScaleTime(_mission.RoundSeconds, PuppyAssistActive);
             treatCount = _mission.SpawnedItemCount;
             recoveryGoal = _mission.ItemGoal;
             maxStolenFood = _mission.MaxStolenFood;
@@ -1518,8 +1601,13 @@ namespace CheddarAndCocoa.Game
                 // session's first one) must not re-show the strip - it already had its one turn.
                 _firstMissionControlStripActive = false;
             }
-            _guidance.Configure(_mission.GuidanceTierCap, _mission.GuidanceTier1Seconds,
-                _mission.GuidanceTier2Seconds, _mission.GuidanceTier3Seconds);
+            FamilyPlayAssist.ApplyPuppyGuidance(
+                _guidance,
+                PuppyAssistActive,
+                _mission.GuidanceTierCap,
+                _mission.GuidanceTier1Seconds,
+                _mission.GuidanceTier2Seconds,
+                _mission.GuidanceTier3Seconds);
             _guidance.Reset();
             ResetGuidancePresentation();
             StruggleTutorialActivationCount = 0;
@@ -1557,7 +1645,9 @@ namespace CheddarAndCocoa.Game
             _leadInRemaining = Mathf.Max(0f, LeadInSecondsOverride ?? (_tuning.IntroPromptSeconds + _tuning.LeadInSniffSeconds));
             _briefingAwaitingAccept = !LeadInOverrideSkipsBriefing;
             _squirrelTimer = SquirrelDelay();
-            _predatorTimer = _mission.RequiresPredator ? _tuning.PredatorWarningAt : float.PositiveInfinity;
+            _predatorTimer = _mission.RequiresPredator
+                ? FamilyPlayAssist.ScaleHazardDelay(_tuning.PredatorWarningAt, PuppyAssistActive)
+                : float.PositiveInfinity;
             _predatorTarget = -1;
             _grabbedDog = -1;
             _nextZoomiesPulseAt = Time.time + 6f;
@@ -2799,6 +2889,11 @@ namespace CheddarAndCocoa.Game
                         SelectWalkiesShowcaseMission();
                         return;
                     }
+                    if (kb.f10Key.wasPressedThisFrame)
+                    {
+                        StartFamilyNight();
+                        return;
+                    }
                     up |= kb.upArrowKey.wasPressedThisFrame;
                     down |= kb.downArrowKey.wasPressedThisFrame;
                     left |= kb.leftArrowKey.wasPressedThisFrame;
@@ -3275,9 +3370,10 @@ namespace CheddarAndCocoa.Game
 
         private bool AllDogsBarkedRecently()
         {
+            float window = FamilyPlayAssist.ScaleUnitedBarkWindow(_tuning.UnitedBarkWindow, PuppyAssistActive);
             for (int i = 0; i < _lastBarks.Length; i++)
             {
-                if (Time.time - _lastBarks[i] > _tuning.UnitedBarkWindow) return false;
+                if (Time.time - _lastBarks[i] > window) return false;
             }
             return true;
         }
@@ -3510,6 +3606,15 @@ namespace CheddarAndCocoa.Game
         private void UpdateTravelAssists()
         {
             if (_dogs == null) return;
+            float engage = PuppyAssistActive
+                ? _tuning.TravelAssistEngageDistance * FamilyPlayAssist.PuppyTravelAssistEngageMultiplier
+                : _tuning.TravelAssistEngageDistance;
+            float release = PuppyAssistActive
+                ? _tuning.TravelAssistReleaseDistance * FamilyPlayAssist.PuppyTravelAssistEngageMultiplier
+                : _tuning.TravelAssistReleaseDistance;
+            float speedBoost = PuppyAssistActive
+                ? _tuning.TravelAssistSpeedMultiplier * FamilyPlayAssist.PuppyTravelAssistSpeedBoost
+                : _tuning.TravelAssistSpeedMultiplier;
             for (int i = 0; i < _dogs.Length; i++)
             {
                 var dog = _dogs[i];
@@ -3518,12 +3623,10 @@ namespace CheddarAndCocoa.Game
                 if (TryGetObjectiveTarget(i, out var target, out _, out _) && target != null)
                 {
                     float distance = Vector2.Distance(dog.transform.position, target.position);
-                    float threshold = dog.TravelAssist
-                        ? _tuning.TravelAssistReleaseDistance
-                        : _tuning.TravelAssistEngageDistance;
+                    float threshold = dog.TravelAssist ? release : engage;
                     active = distance > threshold;
                 }
-                dog.SetTravelAssist(active, _tuning.TravelAssistSpeedMultiplier);
+                dog.SetTravelAssist(active, speedBoost);
             }
         }
 

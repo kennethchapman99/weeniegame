@@ -225,7 +225,8 @@ namespace CheddarAndCocoa.Tests
                 FinalJuiceEffect.SelectSpritePath(GameManager.JuiceFeedbackKind.WarningMiss, "SQUIRREL TAUNT", -50, false));
             Assert.AreEqual(FinalGameplayArt.FailPuff,
                 FinalJuiceEffect.SelectSpritePath(GameManager.JuiceFeedbackKind.WarningMiss, "SAD FLOP", -50, true));
-            Assert.IsNull(FinalJuiceEffect.SelectSpritePath(GameManager.JuiceFeedbackKind.BarkBurst, "BARK", 0, false));
+            Assert.AreEqual(FinalGameplayArt.BarkBurst,
+                FinalJuiceEffect.SelectSpritePath(GameManager.JuiceFeedbackKind.BarkBurst, "BARK", 0, false));
 
             Assert.LessOrEqual(FinalJuiceEffect.EffectWorldWidth(FinalGameplayArt.WarningAlert), 2.4f);
             Assert.LessOrEqual(FinalJuiceEffect.EffectWorldWidth(FinalGameplayArt.SuccessPop), 1.3f);
