@@ -18,10 +18,13 @@ Session-scoped Comfort toggles make mixed-age nights kinder without rewriting mi
 
 - **Puppy Mode** (default ON): 1.5× mission clocks, slower/later hazards, wider bark/interact
   ranges, halved penalties, earlier struggle help, stronger travel assist. Pause → **PUPPY**.
-- **Buddy Pad** (default OFF): one controller dual-stick split — L-stick+LB/LT = Cheddar,
-  R-stick+RB/RT = Cocoa. Pause → **BUDDY PAD**.
-- **Family Night** playlist: press **F10** on mission select to run Backyard → Kitchen → Weenies →
-  Walkies → Pee Break; **Next** keeps that order until the playlist finishes.
+- **Buddy Pad** (default OFF on desktop; auto-ON for a single pad on Apple TV): one controller
+  dual-stick split — L-stick+LB/LT = Cheddar, R-stick+RB/RT = Cocoa. Pause → **BUDDY PAD**.
+- **Family Night** playlist: press **LB / L1** (or **F10** in the Mac editor) on mission select to
+  run Backyard → Kitchen → Weenies → Walkies → Pee Break; **Next** (right shoulder / D-pad right)
+  keeps that order until the playlist finishes.
+- **Apple TV**: `./scripts/install-to-appletv.sh` — see `docs/APPLE-TV.md`. Controller / Siri Remote
+  only; TV-safe HUD insets and larger fonts.
 - Bark juice now pops a visible `BarkBurst` sprite (was silent visually).
 
 Host script: `docs/FAMILY-PLAY-GUIDE.md`.

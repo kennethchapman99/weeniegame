@@ -29,6 +29,8 @@ namespace CheddarAndCocoa.Game
         private Sprite _hudPanelFrame, _hudMissionTile, _hudMissionTileSelected, _hudBadgeFrame, _hudButtonPrimary, _hudOverlayPanel;
         private int _pauseSelection;
         private bool _pauseWasOpen;
+        private float _pauseStickCooldown;
+        private Vector2 _pauseStickHeld;
         public const string PlayerOwnershipLabel = "P1 Cheddar: WASD move, Space bark, E interact, L-Shift jump, Q wrestle  |  P2 Cocoa: Arrows move, Enter bark, R-Shift interact, Slash jump, Quote wrestle";
         public const string PlayerIdentityLabel = "P1 CHEDDAR  •  P2 COCOA";
         public const string PadControlsLabel = "Switch-style: left stick moves  |  Y / West barks  |  X / North interacts  |  A / East jumps  |  B / South wrestles";
@@ -94,7 +96,9 @@ namespace CheddarAndCocoa.Game
 
         public static GameplayHudLayout BuildGameplayHudLayout(float screenWidth, float screenHeight)
         {
-            const float margin = 16f;
+            float margin = TvPresentation.UseTelevisionSafeArea
+                ? Mathf.Max(24f, screenWidth * TvPresentation.DefaultSafeInsetFraction)
+                : 16f;
             float topWidth = Mathf.Max(1f, screenWidth - margin * 2f);
             var topBar = new Rect(margin, margin, topWidth, 102f);
             float statusWidth = Mathf.Min(440f, topWidth * 0.38f);
@@ -234,6 +238,8 @@ namespace CheddarAndCocoa.Game
             if (_game == null || !_game.IsPaused)
             {
                 _pauseWasOpen = false;
+                _pauseStickCooldown = 0f;
+                _pauseStickHeld = Vector2.zero;
                 return;
             }
 
@@ -241,6 +247,8 @@ namespace CheddarAndCocoa.Game
             {
                 _pauseSelection = PauseResumeIndex;
                 _pauseWasOpen = true;
+                _pauseStickCooldown = 0f;
+                _pauseStickHeld = Vector2.zero;
                 return;
             }
 
@@ -250,14 +258,39 @@ namespace CheddarAndCocoa.Game
                 (pad != null && (pad.dpad.up.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame));
             bool next = (keyboard != null && (keyboard.downArrowKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame)) ||
                 (pad != null && (pad.dpad.down.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame));
+            SamplePauseStick(pad, ref previous, ref next);
             if (previous) _pauseSelection = (_pauseSelection + PauseOptionCount - 1) % PauseOptionCount;
             else if (next) _pauseSelection = (_pauseSelection + 1) % PauseOptionCount;
 
             bool confirm = (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.spaceKey.wasPressedThisFrame)) ||
                 (pad != null && pad.buttonSouth.wasPressedThisFrame);
-            bool back = pad != null && pad.buttonEast.wasPressedThisFrame;
+            bool back = pad != null && (pad.buttonEast.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame);
             if (back) _game.TogglePause();
             else if (confirm) ActivatePauseOption(_pauseSelection);
+        }
+
+        private void SamplePauseStick(Gamepad pad, ref bool previous, ref bool next)
+        {
+            if (pad == null) return;
+            // Siri Remote touch surface and gamepads both expose leftStick.
+            Vector2 stick = pad.leftStick.ReadValue();
+            _pauseStickCooldown = Mathf.Max(0f, _pauseStickCooldown - Time.unscaledDeltaTime);
+            if (stick.magnitude < TvPresentation.StickNavigateThreshold)
+            {
+                _pauseStickHeld = Vector2.zero;
+                return;
+            }
+
+            Vector2 dir = Mathf.Abs(stick.x) > Mathf.Abs(stick.y)
+                ? new Vector2(Mathf.Sign(stick.x), 0f)
+                : new Vector2(0f, Mathf.Sign(stick.y));
+            bool changed = (dir - _pauseStickHeld).sqrMagnitude > 0.01f;
+            if (!changed && _pauseStickCooldown > 0f) return;
+
+            _pauseStickHeld = dir;
+            _pauseStickCooldown = TvPresentation.StickNavigateRepeatSeconds;
+            if (dir.y > 0f || dir.x < 0f) previous = true;
+            else if (dir.y < 0f || dir.x > 0f) next = true;
         }
 
         private void ActivatePauseOption(int option)
@@ -313,6 +346,9 @@ namespace CheddarAndCocoa.Game
 
         public static Rect FitPanel(float screenWidth, float screenHeight, float desiredWidth, float desiredHeight, float margin = 8f)
         {
+            // Apple TV / overscan: keep modal cards inside the television safe area.
+            if (TvPresentation.UseTelevisionSafeArea)
+                return TvPresentation.FitPanelInSafeArea(screenWidth, screenHeight, desiredWidth, desiredHeight, margin);
             float availableWidth = Mathf.Max(1f, screenWidth - margin * 2f);
             float availableHeight = Mathf.Max(1f, screenHeight - margin * 2f);
             float width = Mathf.Min(desiredWidth, availableWidth);
@@ -1075,7 +1111,7 @@ namespace CheddarAndCocoa.Game
                 ActivatePauseOption(actionIndex + 2);
 
             GUI.Label(new Rect(box.x + 24f, box.yMax - 34f, w - 48f, 24f),
-                "D-pad / Arrows choose  •  A / Enter select  •  B / Start resumes", _resultHint);
+                "D-pad / stick choose  •  A select  •  B / Menu / Start resumes", _resultHint);
         }
 
         private void DrawEndCard()
@@ -1307,55 +1343,56 @@ namespace CheddarAndCocoa.Game
             if (_hud != null) return;
             _uiKitTexture = ArenaDraftArt.LoadTexture(ArenaDraftArt.SpriteId.UiKit);
             LoadGeneratedHudSkin();
-            _hud = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            int bump = TvPresentation.FontBump;
+            _hud = new GUIStyle(GUI.skin.label) { fontSize = 22 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _hud.normal.textColor = Color.white;
-            _mid = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleCenter };
+            _mid = new GUIStyle(GUI.skin.label) { fontSize = 20 + bump, alignment = TextAnchor.MiddleCenter };
             _mid.normal.textColor = Color.white;
             _mid.wordWrap = true;
-            _small = new GUIStyle(GUI.skin.label) { fontSize = 16, alignment = TextAnchor.MiddleCenter };
+            _small = new GUIStyle(GUI.skin.label) { fontSize = 16 + bump, alignment = TextAnchor.MiddleCenter };
             _small.normal.textColor = new Color(0.9f, 0.95f, 1f);
             _small.wordWrap = true;
-            _overlay = new GUIStyle(_small) { fontSize = 14, alignment = TextAnchor.MiddleLeft };
-            _briefing = new GUIStyle(_mid) { fontSize = MissionBriefingGoalFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _overlay = new GUIStyle(_small) { fontSize = 14 + bump, alignment = TextAnchor.MiddleLeft };
+            _briefing = new GUIStyle(_mid) { fontSize = MissionBriefingGoalFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _briefing.normal.textColor = Color.white;
-            _big = new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _big = new GUIStyle(GUI.skin.label) { fontSize = 34 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _big.normal.textColor = new Color(1f, 0.95f, 0.4f);
-            _resultHeadline = new GUIStyle(GUI.skin.label) { fontSize = ResultHeadlineFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _resultHeadline = new GUIStyle(GUI.skin.label) { fontSize = ResultHeadlineFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _resultHeadline.normal.textColor = new Color(1f, 0.92f, 0.26f);
-            _resultSubtitle = new GUIStyle(GUI.skin.label) { fontSize = ResultSubtitleFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _resultSubtitle = new GUIStyle(GUI.skin.label) { fontSize = ResultSubtitleFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _resultSubtitle.normal.textColor = Color.white;
             _resultSubtitle.wordWrap = true;
-            _resultBody = new GUIStyle(GUI.skin.label) { fontSize = ResultBodyFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _resultBody = new GUIStyle(GUI.skin.label) { fontSize = ResultBodyFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _resultBody.normal.textColor = new Color(0.95f, 0.98f, 1f);
             _resultBody.wordWrap = true;
-            _resultButton = new GUIStyle(GUI.skin.label) { fontSize = ResultButtonFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _resultButton = new GUIStyle(GUI.skin.label) { fontSize = ResultButtonFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _resultButton.normal.textColor = Color.white;
             _resultButton.wordWrap = true;
-            _resultHint = new GUIStyle(GUI.skin.label) { fontSize = ResultHintFontSize, alignment = TextAnchor.MiddleCenter };
+            _resultHint = new GUIStyle(GUI.skin.label) { fontSize = ResultHintFontSize + bump, alignment = TextAnchor.MiddleCenter };
             _resultHint.normal.textColor = new Color(0.78f, 0.88f, 0.92f);
             _resultHint.wordWrap = true;
-            _missionHud = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            _missionHud = new GUIStyle(GUI.skin.label) { fontSize = 20 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _missionHud.normal.textColor = new Color(1f, 0.9f, 0.4f);
-            _statusHud = new GUIStyle(GUI.skin.label) { fontSize = GameplayStatusFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            _statusHud = new GUIStyle(GUI.skin.label) { fontSize = GameplayStatusFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
             _statusHud.normal.textColor = new Color(0.92f, 0.97f, 1f);
-            _objectiveHud = new GUIStyle(GUI.skin.label) { fontSize = GameplayObjectiveFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _objectiveHud = new GUIStyle(GUI.skin.label) { fontSize = GameplayObjectiveFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _objectiveHud.normal.textColor = Color.white;
             _objectiveHud.wordWrap = true;
-            _playerChip = new GUIStyle(GUI.skin.label) { fontSize = GameplayIdentityFontSize, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _playerChip = new GUIStyle(GUI.skin.label) { fontSize = GameplayIdentityFontSize + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _playerChip.normal.textColor = Color.white;
             _playerChip.wordWrap = true;
-            _tutorialHeading = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _tutorialHeading = new GUIStyle(GUI.skin.label) { fontSize = 22 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _tutorialHeading.normal.textColor = new Color(1f, 0.93f, 0.42f);
             _tutorialHeading.wordWrap = true;
-            _promptGlyph = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _promptGlyph = new GUIStyle(GUI.skin.label) { fontSize = 18 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _promptGlyph.normal.textColor = Color.white;
             // Couch test 2026-07-24: the controller diagram's "INTERACT" label (longest of the
             // four action words) was overlapping/clipping against the neighboring button's label
             // at _small's 16pt. A dedicated smaller, non-wrapping style keeps every action word on
             // one line inside its own box.
-            _padLabel = new GUIStyle(GUI.skin.label) { fontSize = 13, alignment = TextAnchor.MiddleCenter, wordWrap = false };
+            _padLabel = new GUIStyle(GUI.skin.label) { fontSize = 13 + bump, alignment = TextAnchor.MiddleCenter, wordWrap = false };
             _padLabel.normal.textColor = new Color(0.9f, 0.95f, 1f);
-            _promptText = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+            _promptText = new GUIStyle(GUI.skin.label) { fontSize = 20 + bump, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
             _promptText.normal.textColor = new Color(0.95f, 0.98f, 1f);
             _promptText.wordWrap = true;
         }

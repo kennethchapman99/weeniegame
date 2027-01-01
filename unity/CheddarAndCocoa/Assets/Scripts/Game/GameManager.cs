@@ -585,6 +585,13 @@ namespace CheddarAndCocoa.Game
         /// When true, Mission Select / Continue prefers the Family Night playlist order after a clear.
         /// </summary>
         public bool FamilyNightActive { get; private set; }
+        /// <summary>
+        /// Set when Buddy Pad was auto-enabled for a single living-room controller (Apple TV). Manual
+        /// pause toggles clear this so the player's choice sticks.
+        /// </summary>
+        private bool _buddyPadAutoManaged;
+        private float _missionSelectStickCooldown;
+        private Vector2 _missionSelectStickHeld;
 
         // Always-on couch coach: a persistent, glanceable "which button does what" legend for both
         // players, on by default so first-time couch players (Sue) never have to remember the pad
@@ -780,6 +787,13 @@ namespace CheddarAndCocoa.Game
 
             _playtestLog.Clear();
             GamepadPlayerInput.BuddyPadMode = BuddyPadEnabled;
+            if (TvPresentation.IsAppleTvPlatform)
+            {
+                // Living-room first session: one Bluetooth pad should drive both dogs until a second
+                // controller joins. Player can still flip Buddy Pad in Pause.
+                SetBuddyPadEnabled(true);
+                _buddyPadAutoManaged = true;
+            }
             _panic = gameObject.AddComponent<PanicMeter>();
             _roleTurnBeacon = gameObject.AddComponent<RoleTurnBeacon>();
             _roleTurnBeacon.Init();
@@ -790,6 +804,7 @@ namespace CheddarAndCocoa.Game
             BuildMissionObjects();
             HideInteractionRanges();
             ShowMissionSelect();
+            ApplyTelevisionRemotePolicy();
         }
 
         /// <summary>Wires the shared couch camera so mission clear/fail can add a cosmetic screen shake.</summary>
@@ -1179,7 +1194,19 @@ namespace CheddarAndCocoa.Game
         {
             BuddyPadEnabled = enabled;
             GamepadPlayerInput.BuddyPadMode = enabled;
+            _buddyPadAutoManaged = false;
             LogPlaytestEvent("BuddyPad", enabled ? "enabled" : "disabled");
+        }
+
+        /// <summary>
+        /// Controller-first Family Night entry (Apple TV / couch): LB / L1, matching the mission
+        /// select hint. Keyboard F10 remains for Mac editor playtests.
+        /// </summary>
+        public static bool IsFamilyNightShortcutPressed(Keyboard kb, Gamepad pad)
+        {
+            if (pad != null && pad.leftShoulder.wasPressedThisFrame) return true;
+            if (kb != null && kb.f10Key.wasPressedThisFrame) return true;
+            return false;
         }
 
         public void StartFamilyNight()
@@ -2818,16 +2845,22 @@ namespace CheddarAndCocoa.Game
         {
             var kb = Keyboard.current;
             var pad = Gamepad.current;
+            ApplyTelevisionRemotePolicy();
+            TickLivingRoomBuddyPadAuto();
 
             if (StruggleTutorialVisible)
             {
                 if (StruggleTutorialResumePressed(kb))
                     ResumeStruggleTutorial();
+                // Face button / Siri Remote click also dismisses the struggle lesson.
+                if (pad != null && (pad.buttonSouth.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame ||
+                                    pad.buttonNorth.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame))
+                    ResumeStruggleTutorial();
                 return;
             }
 
             bool pausePressed = (kb != null && kb.escapeKey.wasPressedThisFrame) ||
-                                (pad != null && pad.startButton.wasPressedThisFrame);
+                                (pad != null && (pad.startButton.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame));
             if (IsPaused)
             {
                 if (pausePressed) SetPaused(false);
@@ -2889,17 +2922,17 @@ namespace CheddarAndCocoa.Game
                         SelectWalkiesShowcaseMission();
                         return;
                     }
-                    if (kb.f10Key.wasPressedThisFrame)
-                    {
-                        StartFamilyNight();
-                        return;
-                    }
                     up |= kb.upArrowKey.wasPressedThisFrame;
                     down |= kb.downArrowKey.wasPressedThisFrame;
                     left |= kb.leftArrowKey.wasPressedThisFrame;
                     right |= kb.rightArrowKey.wasPressedThisFrame;
                     next |= kb.tabKey.wasPressedThisFrame;
                     start |= kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
+                }
+                if (IsFamilyNightShortcutPressed(kb, pad))
+                {
+                    StartFamilyNight();
+                    return;
                 }
                 if (pad != null)
                 {
@@ -2909,6 +2942,7 @@ namespace CheddarAndCocoa.Game
                     right |= pad.dpad.right.wasPressedThisFrame;
                     focus |= pad.buttonNorth.wasPressedThisFrame;
                     start |= pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame;
+                    SampleMissionSelectStick(pad, ref up, ref down, ref left, ref right);
                 }
 
                 if (up) SelectMissionAbove();
@@ -2936,7 +2970,9 @@ namespace CheddarAndCocoa.Game
                 {
                     replay |= pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame;
                     next |= pad.rightShoulder.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
-                    missionSelect |= pad.buttonEast.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame;
+                    // Menu / B / East backs out to mission select (Siri Remote Menu maps here).
+                    missionSelect |= pad.buttonEast.wasPressedThisFrame || pad.dpad.left.wasPressedThisFrame ||
+                                     pad.selectButton.wasPressedThisFrame;
                 }
 
                 if (missionSelect) ReturnToMissionSelect();
@@ -2957,11 +2993,68 @@ namespace CheddarAndCocoa.Game
                 if (pad != null)
                 {
                     continueSession |= pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame;
-                    back |= pad.buttonEast.wasPressedThisFrame;
+                    back |= pad.buttonEast.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame;
                 }
                 if (back) ReturnToMissionSelect();
                 else if (continueSession) ContinueSession();
             }
+        }
+
+        private void SampleMissionSelectStick(Gamepad pad, ref bool up, ref bool down, ref bool left, ref bool right)
+        {
+            // Siri Remote touch surface and full gamepads both expose leftStick in the Input System.
+            Vector2 stick = pad.leftStick.ReadValue();
+            _missionSelectStickCooldown = Mathf.Max(0f, _missionSelectStickCooldown - Time.unscaledDeltaTime);
+            if (stick.magnitude < TvPresentation.StickNavigateThreshold)
+            {
+                _missionSelectStickHeld = Vector2.zero;
+                return;
+            }
+
+            Vector2 dir = Mathf.Abs(stick.x) > Mathf.Abs(stick.y)
+                ? new Vector2(Mathf.Sign(stick.x), 0f)
+                : new Vector2(0f, Mathf.Sign(stick.y));
+            bool changed = (dir - _missionSelectStickHeld).sqrMagnitude > 0.01f;
+            if (!changed && _missionSelectStickCooldown > 0f) return;
+
+            _missionSelectStickHeld = dir;
+            _missionSelectStickCooldown = TvPresentation.StickNavigateRepeatSeconds;
+            if (dir.y > 0f) up = true;
+            else if (dir.y < 0f) down = true;
+            else if (dir.x < 0f) left = true;
+            else if (dir.x > 0f) right = true;
+        }
+
+        private void TickLivingRoomBuddyPadAuto()
+        {
+            if (!TvPresentation.IsAppleTvPlatform) return;
+            int pads = Gamepad.all.Count;
+            if (pads <= 1 && !BuddyPadEnabled)
+            {
+                BuddyPadEnabled = true;
+                GamepadPlayerInput.BuddyPadMode = true;
+                _buddyPadAutoManaged = true;
+                LogPlaytestEvent("BuddyPad", "auto-enabled");
+            }
+            else if (pads >= 2 && BuddyPadEnabled && _buddyPadAutoManaged)
+            {
+                BuddyPadEnabled = false;
+                GamepadPlayerInput.BuddyPadMode = false;
+                _buddyPadAutoManaged = false;
+                LogPlaytestEvent("BuddyPad", "auto-disabled-two-pads");
+            }
+        }
+
+        private void ApplyTelevisionRemotePolicy()
+        {
+#if UNITY_TVOS
+            // Keep Menu inside the app for pause / end-card Back; only allow tvOS home-exit from the
+            // cold mission picker so families can leave without force-quitting.
+            bool allowExit = MissionSelectVisible && !IsPaused && !EndScreenVisible && !SessionSummaryVisible;
+            UnityEngine.tvOS.Remote.allowExitToMenu = allowExit;
+            UnityEngine.tvOS.Remote.touchesEnabled = true;
+            UnityEngine.tvOS.Remote.reportAbsoluteDpadValues = true;
+#endif
         }
 
         private void TickMissionSelectionKeys()
