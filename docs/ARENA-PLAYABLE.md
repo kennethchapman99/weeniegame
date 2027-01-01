@@ -12,6 +12,20 @@ Frenzy**, **Car Ride Chaos**, **Baby Bird Bedlam**, and **Gate Crash**. This qua
 presentation-only; deterministic mission modifiers use mission identity rather than selector
 position, so reordering does not retune the levels.
 
+### Family play assists (2027-01-01)
+
+Session-scoped Comfort toggles make mixed-age nights kinder without rewriting missions:
+
+- **Puppy Mode** (default ON): 1.5× mission clocks, slower/later hazards, wider bark/interact
+  ranges, halved penalties, earlier struggle help, stronger travel assist. Pause → **PUPPY**.
+- **Buddy Pad** (default OFF): one controller dual-stick split — L-stick+LB/LT = Cheddar,
+  R-stick+RB/RT = Cocoa. Pause → **BUDDY PAD**.
+- **Family Night** playlist: press **F10** on mission select to run Backyard → Kitchen → Weenies →
+  Walkies → Pee Break; **Next** keeps that order until the playlist finishes.
+- Bark juice now pops a visible `BarkBurst` sprite (was silent visually).
+
+Host script: `docs/FAMILY-PLAY-GUIDE.md`.
+
 For current global character art direction, read `docs/ART-DIRECTION.md`. Backyard Mission is the
 playable proof of that direction, not the only place the direction applies. For future external
 sprite/audio collection before Unity import, use `docs/ASSET-CATALOG.md`.

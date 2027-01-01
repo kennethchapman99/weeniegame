@@ -12,6 +12,11 @@ namespace CheddarAndCocoa.Input
     /// that device returns or an unclaimed replacement controller appears; it never steals the
     /// sibling's still-connected pad.
     ///
+    /// Buddy Pad mode (family / one-controller): both dogs share the first available pad. Cheddar
+    /// uses the left stick + left shoulder/trigger; Cocoa uses the right stick + right
+    /// shoulder/trigger. Face buttons stay available as a shared backup for the dog that owns them
+    /// in normal dual-pad mapping so a kid can still mash Y/X on the left half and B/A on the right.
+    ///
     /// PROTOTYPE MAP: src/core/gamepad.ts (GamepadSource per slot) + src/core/input.ts
     /// (computeIntent: stick -> ax/ay/arrive; A/B -> wrestle/jump). The deadzone below mirrors
     /// balance.ts INPUT.gamepadDeadzone = 0.25.
@@ -34,6 +39,12 @@ namespace CheddarAndCocoa.Input
         /// already uses to move, are present on every keyboard, and aren't OS modifier keys.</summary>
         public enum KeyboardScheme { None, WasdSpace, ArrowsEnter }
 
+        /// <summary>
+        /// Session flag set by <c>GameManager.SetBuddyPadEnabled</c>. When true, both players share
+        /// one pad via dual-stick split instead of exclusive slot binding.
+        /// </summary>
+        public static bool BuddyPadMode { get; set; }
+
         [SerializeField, Range(0f, 0.9f)] private float deadzone = 0.25f; // default mirrors balance.ts INPUT.gamepadDeadzone
         [Tooltip("Leave null to use the most-recently-paired gamepad; set for explicit P1/P2 assignment.")]
         [SerializeField] private int gamepadSlot = -1;
@@ -51,6 +62,7 @@ namespace CheddarAndCocoa.Input
         public string BoundGamepadDisplayName => HasBoundGamepad ? _boundPad.displayName : string.Empty;
         public int GamepadSlot => gamepadSlot;
         public KeyboardScheme AssignedKeyboardScheme => keyboardScheme;
+        public bool UsesBuddyPadHalf => BuddyPadMode && gamepadSlot >= 0;
 
         private void Awake()
         {
@@ -78,13 +90,12 @@ namespace CheddarAndCocoa.Input
             Gamepad pad = ResolvePad();
             if (pad != null)
             {
-                Vector2 stick = pad.leftStick.ReadValue();
-                if (stick.magnitude < deadzone) stick = Vector2.zero;
-                move += stick;
-                wrestle |= pad.buttonSouth.wasPressedThisFrame; // B on Switch-style pads
-                jump |= pad.buttonEast.wasPressedThisFrame;      // A on Switch-style pads
-                bark |= pad.buttonWest.wasPressedThisFrame;      // Y on Switch-style pads
-                interact |= pad.buttonNorth.wasPressedThisFrame; // X on Switch-style pads
+                if (BuddyPadMode && gamepadSlot == 0)
+                    ReadBuddyPadHalf(pad, leftHalf: true, ref move, ref wrestle, ref jump, ref bark, ref interact);
+                else if (BuddyPadMode && gamepadSlot == 1)
+                    ReadBuddyPadHalf(pad, leftHalf: false, ref move, ref wrestle, ref jump, ref bark, ref interact);
+                else
+                    ReadExclusivePad(pad, ref move, ref wrestle, ref jump, ref bark, ref interact);
             }
 
             var kb = Keyboard.current;
@@ -122,6 +133,43 @@ namespace CheddarAndCocoa.Input
             _dog.Tick(intent, Time.deltaTime);
         }
 
+        private void ReadExclusivePad(Gamepad pad, ref Vector2 move, ref bool wrestle, ref bool jump,
+            ref bool bark, ref bool interact)
+        {
+            Vector2 stick = pad.leftStick.ReadValue();
+            if (stick.magnitude < deadzone) stick = Vector2.zero;
+            move += stick;
+            wrestle |= pad.buttonSouth.wasPressedThisFrame; // B on Switch-style pads
+            jump |= pad.buttonEast.wasPressedThisFrame;      // A on Switch-style pads
+            bark |= pad.buttonWest.wasPressedThisFrame;      // Y on Switch-style pads
+            interact |= pad.buttonNorth.wasPressedThisFrame; // X on Switch-style pads
+        }
+
+        private void ReadBuddyPadHalf(Gamepad pad, bool leftHalf, ref Vector2 move, ref bool wrestle,
+            ref bool jump, ref bool bark, ref bool interact)
+        {
+            Vector2 stick = leftHalf ? pad.leftStick.ReadValue() : pad.rightStick.ReadValue();
+            if (stick.magnitude < deadzone) stick = Vector2.zero;
+            move += stick;
+
+            if (leftHalf)
+            {
+                // Cheddar half: left shoulder/trigger + West/North face buttons.
+                bark |= pad.leftShoulder.wasPressedThisFrame || pad.buttonWest.wasPressedThisFrame;
+                interact |= pad.leftTrigger.wasPressedThisFrame || pad.buttonNorth.wasPressedThisFrame;
+                wrestle |= pad.dpad.down.wasPressedThisFrame;
+                jump |= pad.dpad.up.wasPressedThisFrame || pad.leftStickButton.wasPressedThisFrame;
+            }
+            else
+            {
+                // Cocoa half: right shoulder/trigger + South/East face buttons.
+                bark |= pad.rightShoulder.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame;
+                interact |= pad.rightTrigger.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame;
+                wrestle |= pad.rightStickButton.wasPressedThisFrame;
+                jump |= pad.dpad.right.wasPressedThisFrame;
+            }
+        }
+
         private static Vector2 ReadKeys(KeyControl left, KeyControl right, KeyControl down, KeyControl up)
         {
             Vector2 v = Vector2.zero;
@@ -134,6 +182,17 @@ namespace CheddarAndCocoa.Input
 
         private Gamepad ResolvePad()
         {
+            if (BuddyPadMode)
+            {
+                // Both dogs share the first connected pad. Prefer the previously bound device when
+                // it is still present so a transient reconnect does not hop pads mid-mission.
+                if (_boundPad != null && _boundPad.added) return _boundPad;
+                if (Gamepad.all.Count == 0) return null;
+                _boundPad = Gamepad.all[0];
+                _hasEverBoundPad = true;
+                return _boundPad;
+            }
+
             // Once assigned, keep the dog glued to the same device even if another pad becomes the
             // current device or Gamepad.all ordering changes. Some platforms re-add the same object
             // after a transient disconnect, so retain it while absent and prefer it if it returns.

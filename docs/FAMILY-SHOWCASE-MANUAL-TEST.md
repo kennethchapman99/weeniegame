@@ -62,8 +62,10 @@ Run this before anyone sits down:
 4. Confirm controller 1 moves Cheddar and controller 2 moves Cocoa.
 5. Confirm audio is on and rumble is on unless the room requires otherwise.
 6. Confirm the mission picker shows the family showcase shortcut line:
-   `F7 Backyard`, `F6 Kitchen`, `F8 Weenies`, `F9 Walkies`, `F5 Pee`.
-7. Reset to mission select before players arrive.
+   `F7 Backyard`, `F6 Kitchen`, `F8 Weenies`, `F9 Walkies`, `F5 Pee`, and **F10 Family Night**.
+7. Confirm Pause → Comfort shows **PUPPY: ON** (kid-friendly default) and optionally enable
+   **BUDDY PAD** if only one controller is available.
+8. Reset to mission select before players arrive. Prefer **F10** to start the curated playlist.
 
 Host fallback controls:
 

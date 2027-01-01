@@ -279,7 +279,8 @@ namespace CheddarAndCocoa.Game
             _controlsHint = NewText("ControlsHint", _canvasRoot.transform, 19f,
                 new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.Center);
             Place(_controlsHint.rectTransform, 32f, 24f, ReferenceWidth - 64f, 26f);
-            _controlsHint.text = "D-pad / arrow keys choose  •  A / Enter starts  •  Y selects Recommended";
+            _controlsHint.text =
+                "D-pad / arrows choose  •  A / Enter starts  •  Y Recommended  •  F10 Family Night";
 
             _sessionStats = NewText("SessionStats", _canvasRoot.transform, 18f,
                 new Color(0.72f, 0.82f, 0.88f), TextAlignmentOptions.Center);
@@ -507,13 +508,23 @@ namespace CheddarAndCocoa.Game
             int page = _game.SelectedMissionPage;
             int pageStart = page * GameManager.MissionSelectTilesPerPage;
 
-            // Couch test 2026-07-24: the zero-state greeting line was flagged "Remove this" -
-            // stay silent until there's a real session stat to report.
-            _sessionStats.text = _game.SessionMissionsPlayed == 0
-                ? string.Empty
-                : $"Tonight: {_game.SessionMissionsPlayed} played • " +
-                  $"{_game.SessionUniqueMissionsCompleted}/{count} explored • " +
-                  $"{_game.SessionFlawlessClears} flawless";
+            // Couch test 2026-07-24: the zero-state greeting line was flagged "Remove this".
+            // Family Night / Puppy Mode still deserve a quiet status line so parents see the
+            // kid-friendly defaults without a banner.
+            if (_game.SessionMissionsPlayed == 0)
+            {
+                string familyBits = _game.PuppyModeEnabled ? "Puppy Mode ON" : "Puppy Mode OFF";
+                if (_game.BuddyPadEnabled) familyBits += " • Buddy Pad ON";
+                if (_game.FamilyNightActive) familyBits += " • Family Night armed";
+                _sessionStats.text = familyBits;
+            }
+            else
+            {
+                _sessionStats.text =
+                    $"Tonight: {_game.SessionMissionsPlayed} played • " +
+                    $"{_game.SessionUniqueMissionsCompleted}/{count} explored • " +
+                    $"{_game.SessionFlawlessClears} flawless";
+            }
             _pageLabel.text =
                 $"Adventure Library  •  Page {page + 1} of {_game.MissionSelectPageCount}";
 

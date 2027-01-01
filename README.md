@@ -1,47 +1,60 @@
 # Cheddar & Cocoa 🐶🐶
 
-A personal 2D couch co-op game starring two long-haired mini dachshunds: Cheddar, the golden chaos
-puppy, and Cocoa, the chocolate reigning spot queen. Ken and Sue play exaggerated dog-life
-adventures built around communication, asymmetric roles, readable chaos, and funny recovery.
+A personal 2D couch co-op game starring two long-haired mini dachshunds: **Cheddar**, the golden chaos
+puppy, and **Cocoa**, the chocolate reigning spot queen. Ken and Sue (and the kids) play exaggerated
+dog-life adventures built around communication, asymmetric roles, readable chaos, and funny recovery.
 
 > **Active codebase:** Unity only (`unity/CheddarAndCocoa/`). The TypeScript/Canvas build (`src/`,
 > `tests/`) and `prototype/` are frozen, read-only behavior and balance references. Do not add or
 > edit gameplay there. See `docs/README.md` for the document status index.
 
-## Current depth-first pivot
+## Play with the family (start here)
 
-The existing Unity build has broad mechanic coverage but has not passed its human fun gate. As of
-2026-06-20, `GameManager.cs` is nearly 8,000 lines and declares 21 mission variants. The roster is
-frozen while the project proves one deep, personal slice and introduces an incremental controller
-boundary for mission behavior.
+**Best path tonight:** Unity Arena → **F10 Family Night** → Puppy Mode stays ON.
 
-Canonical work sequence:
+### Launch
 
-1. Run a baseline two-player couch playtest of the existing slices.
-2. Address critical playtest findings.
-3. Define `IMissionController` and a narrow `MissionContext`.
-4. Extract the existing Kitchen mission first, keeping all PlayMode tests green.
-5. Build Operation Pee Break entirely through the new controller structure.
-6. Run a second couch playtest as the deep-slice acceptance gate.
-7. Keep the mission roster frozen until that gate passes.
+1. Install **Unity Hub** + **Unity 6 LTS** (`6000.x` — see `unity/CheddarAndCocoa/ProjectSettings/ProjectVersion.txt`).
+2. Hub → **Add** → select `unity/CheddarAndCocoa`.
+3. Open `Assets/Scenes/ArenaScene.unity` → press **Play**.
+4. Or run a packaged Mac build if you have one: `unity/builds/dev/CheddarAndCocoa-Arena.app`.
 
-Do not substitute roadmap work, more mission variants, or direct `GameManager` branches for this
-sequence. The migration succeeds when ownership is clear and behavior stays green after every
-extraction; no arbitrary line count defines completion.
+### Family Night playlist (F10)
 
-## Start here
+1. Backyard Rescue — meet the dogs  
+2. Kitchen Falling Food Frenzy — biggest laughs  
+3. Weenie Roundup — easy comedy  
+4. Walkies on the Leash — leash tug fun  
+5. Operation Pee Break — personal finale  
 
-1. Read `AGENTS.md` and `CLAUDE.md` for the operating contract.
-2. Read `docs/NEXT-PRODUCTION-SLICE.md` for the active gate and sequence.
-3. Read `docs/GAME-DESIGN-BIBLE.md` for the creative north star.
-4. Read `docs/DEEP-SLICE-OPERATION-PEE-BREAK.md` for the deep-slice design.
-5. Read `docs/ARCHITECTURE.md` and `docs/MISSION-SYSTEM.md` before touching mission code.
-6. Use `docs/ARENA-PLAYABLE.md` for current controls and manual playtest acceptance.
-7. Open `unity/CheddarAndCocoa/README.md` for Unity setup.
+After each clear, press **Next** — Family Night keeps the order for you.
+
+### Controls
+
+| Setup | Cheddar (P1) | Cocoa (P2) |
+| --- | --- | --- |
+| Two controllers | Left stick + Y bark / X interact | Left stick + Y bark / X interact |
+| One controller | Pause → **BUDDY PAD ON**: L-stick + LB/LT | R-stick + RB/RT |
+| Keyboard | WASD, Space bark, E interact | Arrows, Enter bark, R-Shift interact |
+
+Pause menu Comfort toggles: **Audio / Rumble / Shake / Guide / Puppy / Buddy Pad**.
+
+- **Puppy Mode** (default ON): longer timers, softer hazards, wider bark ranges, earlier help.
+- **Buddy Pad**: dual-stick split on one controller for true same-couch play with one pad.
+
+Full host script, house rules, and challenge ideas: **[`docs/FAMILY-PLAY-GUIDE.md`](docs/FAMILY-PLAY-GUIDE.md)**.
+
+## Deeper docs
+
+1. `AGENTS.md` / `CLAUDE.md` — operating contract (Unity only).
+2. `docs/FAMILY-SHOWCASE-MANUAL-TEST.md` — hosted family showcase runbook.
+3. `docs/ARENA-PLAYABLE.md` — controls, slices, acceptance checks.
+4. `docs/GAME-DESIGN-BIBLE.md` — creative north star.
+5. `unity/CheddarAndCocoa/README.md` — Unity project layout.
 
 ## Product facts
 
-- Unity 6 LTS, C#, URP 2D, Unity Input System, two local controllers.
-- Desktop-to-TV on macOS/Windows is first; other platforms are later decisions.
-- Two-human couch co-op is the headline. Automated tests prove technical behavior, not fun.
-- Bark must remain gameplay-relevant, and substantial missions require authored co-op role locks.
+- Unity 6 LTS, C#, two local controllers (or Buddy Pad / keyboard).
+- Desktop-to-TV on macOS/Windows is first.
+- Two-human couch co-op is the headline; Puppy Mode and Family Night make mixed-age nights kinder.
+- Bark stays gameplay-relevant; substantial missions keep authored co-op role locks.
