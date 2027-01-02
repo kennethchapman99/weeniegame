@@ -23,9 +23,10 @@ The success bar is emotional and practical:
 
 Use this when people are in the room and you do not want to scan the full runbook.
 
-1. **Say:** "Cheddar is chaos; Cocoa is the queen. Left stick moves, X barks, Y interacts. Follow
-   your dog's arrow and talk to each other."
-2. **Backyard Rescue** - press `F7`/`B`, start. Goal: learn dogs, bark, rescue/teamwork.
+1. **Say:** "Cheddar is chaos; Cocoa is the queen. Left stick moves — bark and use match the
+   stickers on your pad (Xbox: X barks, Y interacts). Follow your dog's arrow and talk to each other."
+2. **Family Night** - press **A** on the home CTA (or `F10`/`LB`). Goal: curated night without
+   hunting the grid. Or jump **Backyard Rescue** with `F7`/`B` if hosting single missions.
 3. **Kitchen Falling Food Frenzy** - press `F6`/`K`, start. Goal: first big laugh and role split.
 4. **Confidence reset if needed** - press `F8`/`W` for Weenie Roundup if overwhelmed, or `F9`/`L`
    for Walkies if they are ready for physical comedy.
@@ -61,11 +62,12 @@ Run this before anyone sits down:
 3. Connect two physical controllers.
 4. Confirm controller 1 moves Cheddar and controller 2 moves Cocoa.
 5. Confirm audio is on and rumble is on unless the room requires otherwise.
-6. Confirm the mission picker shows the family showcase shortcut line:
-   `F7 Backyard`, `F6 Kitchen`, `F8 Weenies`, `F9 Walkies`, `F5 Pee`, and **F10 Family Night**.
+6. Confirm cold start shows the **Family Night** home CTA (not Pee Break). **More Adventures**
+   opens the library. Host shortcuts still work: `F7 Backyard`, `F6 Kitchen`, `F8 Weenies`,
+   `F9 Walkies`, `F5 Pee`, and **F10 Family Night**.
 7. Confirm Pause → Comfort shows **PUPPY: ON** (kid-friendly default) and optionally enable
    **BUDDY PAD** if only one controller is available.
-8. Reset to mission select before players arrive. Prefer **F10** to start the curated playlist.
+8. Reset to mission select before players arrive. Prefer **A** on Family Night (or **F10**).
 
 Host fallback controls:
 
@@ -83,9 +85,9 @@ Host fallback controls:
 
 Say this, then stop talking for the first minute:
 
-> "You are Cheddar and Cocoa. Cheddar is chaos; Cocoa is the queen. Left stick moves, X barks, Y
-> interacts. Follow your dog's arrow, talk to each other, and treat every mission like something the
-> dogs think is the most important emergency in the world."
+> "You are Cheddar and Cocoa. Cheddar is chaos; Cocoa is the queen. Left stick moves; bark and use
+> match your pad stickers (Xbox: X barks, Y interacts). Follow your dog's arrow, talk to each other,
+> and treat every mission like something the dogs think is the most important emergency in the world."
 
 Do not explain scoring, ranks, hidden tests, controller implementation, generated art, or the mission
 controller migration.

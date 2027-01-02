@@ -112,12 +112,32 @@ namespace CheddarAndCocoa.Game
         private readonly List<TeamPlanChipRow> _chipRows = new List<TeamPlanChipRow>();
         private float _howToAreaX, _howToAreaY, _howToAreaWidth, _howToAreaHeight;
 
+        private GameObject _homeRoot;
+        private GameObject _libraryRoot;
+        private Button _familyNightButton;
+        private TextMeshProUGUI _familyNightLabel;
+        private Button _moreAdventuresButton;
+        private TextMeshProUGUI _moreAdventuresLabel;
+        private TextMeshProUGUI _homeTitle;
+        private TextMeshProUGUI _homeSubtitle;
+        private TextMeshProUGUI _fridgeSummary;
+        private Image _familyNightGlow;
+        private Image _moreAdventuresGlow;
+        private Button _libraryBackButton;
+        private TextMeshProUGUI _libraryBackLabel;
+
         public void Init(GameManager game) => _game = game;
 
         public bool Visible => _canvasRoot != null && _canvasRoot.activeSelf;
         public Canvas Canvas => _canvas;
         public int TileCapacity => GameManager.MissionSelectTilesPerPage;
         public Button StartButton => _startButton;
+        public Button FamilyNightButton => _familyNightButton;
+        public Button MoreAdventuresButton => _moreAdventuresButton;
+        public bool HomeVisible => _homeRoot != null && _homeRoot.activeSelf;
+        public bool LibraryVisible => _libraryRoot != null && _libraryRoot.activeSelf;
+        public string FamilyNightButtonText => _familyNightLabel != null ? _familyNightLabel.text : string.Empty;
+        public string FridgeSummaryText => _fridgeSummary != null ? _fridgeSummary.text : string.Empty;
         public string ControlsHintText => _controlsHint != null ? _controlsHint.text : string.Empty;
         public string PageLabelText => _pageLabel != null ? _pageLabel.text : string.Empty;
         public string DetailNameText => _detailName != null ? _detailName.text : string.Empty;
@@ -266,8 +286,83 @@ namespace CheddarAndCocoa.Game
             Stretch(backdrop.rectTransform);
 
             BuildHeader();
+            _libraryRoot = NewRect("LibraryRoot", _canvasRoot.transform).gameObject;
+            Stretch(_libraryRoot.GetComponent<RectTransform>());
             BuildGrid();
             BuildDetailPanel();
+            BuildLibraryBackButton();
+            BuildHomePanel();
+        }
+
+        private void BuildHomePanel()
+        {
+            _homeRoot = NewRect("HomeRoot", _canvasRoot.transform).gameObject;
+            Stretch(_homeRoot.GetComponent<RectTransform>());
+
+            Image card = NewImage("HomeCard", _homeRoot.transform, new Color(0.02f, 0.05f, 0.06f, 0.94f));
+            Place(card.rectTransform, 220f, 160f, ReferenceWidth - 440f, 760f);
+
+            _homeTitle = NewText("HomeTitle", _homeRoot.transform, 54f,
+                new Color(1f, 0.92f, 0.35f), TextAlignmentOptions.Center, FontStyles.Bold);
+            Place(_homeTitle.rectTransform, 260f, 190f, ReferenceWidth - 520f, 70f);
+            _homeTitle.text = "CHEDDAR & COCOA";
+
+            _homeSubtitle = NewText("HomeSubtitle", _homeRoot.transform, 26f,
+                new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.Center);
+            Place(_homeSubtitle.rectTransform, 280f, 265f, ReferenceWidth - 560f, 70f);
+            _homeSubtitle.text = "Couch co-op for Ken, Sue, and the kids.\nPuppy Mode keeps the night kind.";
+
+            _fridgeSummary = NewText("FridgeSummary", _homeRoot.transform, 22f,
+                new Color(0.75f, 0.9f, 0.85f), TextAlignmentOptions.Center);
+            Place(_fridgeSummary.rectTransform, 300f, 345f, ReferenceWidth - 600f, 50f);
+
+            float btnWidth = ReferenceWidth - 620f;
+            float btnX = (ReferenceWidth - btnWidth) * 0.5f;
+
+            _familyNightGlow = NewImage("FamilyNightGlow", _homeRoot.transform, new Color(1f, 0.86f, 0.28f, 0.95f));
+            Place(_familyNightGlow.rectTransform, btnX - 8f, 430f - 8f, btnWidth + 16f, 140f);
+            _familyNightButton = BuildButtonOn("FamilyNightButton", _homeRoot.transform, btnX, 430f, btnWidth, 124f,
+                "▶  FAMILY NIGHT", out _familyNightLabel);
+            _familyNightButton.onClick.AddListener(() => _game.StartFamilyNight());
+
+            TextMeshProUGUI fnDetail = NewText("FamilyNightDetail", _homeRoot.transform, 20f,
+                new Color(0.85f, 0.92f, 0.98f), TextAlignmentOptions.Center);
+            Place(fnDetail.rectTransform, btnX, 565f, btnWidth, 48f);
+            fnDetail.text = "Backyard → Kitchen → Weenies → Walkies → Pee Break\nA starts here  •  LB / F10 also works";
+
+            _moreAdventuresGlow = NewImage("MoreAdventuresGlow", _homeRoot.transform, new Color(1f, 0.86f, 0.28f, 0.95f));
+            Place(_moreAdventuresGlow.rectTransform, btnX - 8f, 640f - 8f, btnWidth + 16f, 92f);
+            _moreAdventuresButton = BuildButtonOn("MoreAdventuresButton", _homeRoot.transform, btnX, 640f, btnWidth, 76f,
+                "More Adventures", out _moreAdventuresLabel);
+            _moreAdventuresButton.onClick.AddListener(() => _game.OpenMissionLibrary());
+        }
+
+        private void BuildLibraryBackButton()
+        {
+            _libraryBackButton = BuildButtonOn("LibraryBackButton", _libraryRoot.transform,
+                DetailX + 26f, ContentTop + ContentHeight - 26f - 48f - 72f, DetailWidth - 52f, 48f,
+                "◀ Back to Family Night", out _libraryBackLabel);
+            _libraryBackButton.onClick.AddListener(() => _game.CloseMissionLibrary());
+        }
+
+        private Button BuildButtonOn(string name, Transform parent, float x, float y, float width, float height,
+            string label, out TextMeshProUGUI labelText)
+        {
+            Image bg = NewImage(name, parent, Color.white);
+            Place(bg.rectTransform, x, y, width, height);
+            Sprite skin = FinalGameplayArt.Load(FinalGameplayArt.HudButtonPrimary);
+            if (skin != null) bg.sprite = skin;
+            else bg.color = new Color(0.1f, 0.18f, 0.2f, 0.95f);
+            bg.raycastTarget = true;
+
+            labelText = NewText("Label", bg.rectTransform, 22f, Color.white,
+                TextAlignmentOptions.Center, FontStyles.Bold);
+            Stretch(labelText.rectTransform);
+            labelText.text = label;
+
+            Button button = bg.gameObject.AddComponent<Button>();
+            button.targetGraphic = bg;
+            return button;
         }
 
         // Couch test 2026-07-24: the "Cheddar + Cocoa Adventures" title banner and the
@@ -288,7 +383,8 @@ namespace CheddarAndCocoa.Game
 
         private void BuildGrid()
         {
-            Image gridPanel = NewImage("GridPanel", _canvasRoot.transform, new Color(0.02f, 0.04f, 0.05f, 0.42f));
+            Transform parent = _libraryRoot != null ? _libraryRoot.transform : _canvasRoot.transform;
+            Image gridPanel = NewImage("GridPanel", parent, new Color(0.02f, 0.04f, 0.05f, 0.42f));
             Place(gridPanel.rectTransform, GridX, ContentTop, GridWidth, ContentHeight);
 
             float tilesHeight = ContentHeight - PageLabelHeight - 6f;
@@ -306,7 +402,7 @@ namespace CheddarAndCocoa.Game
                 _tiles.Add(BuildTile(slot, x, y, tileWidth, tileHeight));
             }
 
-            _pageLabel = NewText("PageLabel", _canvasRoot.transform, 18f,
+            _pageLabel = NewText("PageLabel", parent, 18f,
                 new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.Center);
             Place(_pageLabel.rectTransform, GridX, ContentTop + ContentHeight - PageLabelHeight, GridWidth, PageLabelHeight);
         }
@@ -314,7 +410,8 @@ namespace CheddarAndCocoa.Game
         private TileSlot BuildTile(int slot, float x, float y, float width, float height)
         {
             var tile = new TileSlot();
-            var root = NewRect($"MissionTile_{slot}", _canvasRoot.transform);
+            Transform parent = _libraryRoot != null ? _libraryRoot.transform : _canvasRoot.transform;
+            var root = NewRect($"MissionTile_{slot}", parent);
             Place(root, x, y, width, height);
             tile.Root = root.gameObject;
 
@@ -367,7 +464,8 @@ namespace CheddarAndCocoa.Game
 
         private void BuildDetailPanel()
         {
-            RectTransform coverHolder = NewRect("DetailCoverHolder", _canvasRoot.transform);
+            Transform parent = _libraryRoot != null ? _libraryRoot.transform : _canvasRoot.transform;
+            RectTransform coverHolder = NewRect("DetailCoverHolder", parent);
             Place(coverHolder, DetailX, ContentTop, DetailWidth, DetailCoverHeight);
             coverHolder.gameObject.AddComponent<RectMask2D>();
             Image coverBacking = NewImage("DetailCoverBacking", coverHolder, new Color(0.05f, 0.08f, 0.09f, 0.9f));
@@ -375,15 +473,15 @@ namespace CheddarAndCocoa.Game
             _detailCover = NewCenteredImage("DetailCover", coverHolder);
             _detailCoverArea = new Vector2(DetailWidth, DetailCoverHeight);
 
-            _detailAccent = NewImage("DetailAccent", _canvasRoot.transform, Color.white);
+            _detailAccent = NewImage("DetailAccent", parent, Color.white);
             Place(_detailAccent.rectTransform, DetailX, ContentTop, DetailWidth, 6f);
 
             (_detailBadgeBack, _detailBadgeCode) = BuildBadge(
-                (RectTransform)_canvasRoot.transform, DetailX + 14f, ContentTop + 16f, 64f, 40f, 19f);
+                (RectTransform)parent, DetailX + 14f, ContentTop + 16f, 64f, 40f, 19f);
 
             float paneY = ContentTop + DetailCoverHeight + 12f;
             float paneHeight = ContentHeight - DetailCoverHeight - 12f;
-            Image textPane = NewImage("DetailTextPane", _canvasRoot.transform, new Color(0.02f, 0.04f, 0.05f, 0.86f));
+            Image textPane = NewImage("DetailTextPane", parent, new Color(0.02f, 0.04f, 0.05f, 0.86f));
             Place(textPane.rectTransform, DetailX, paneY, DetailWidth, paneHeight);
 
             const float pad = 26f;
@@ -391,23 +489,23 @@ namespace CheddarAndCocoa.Game
             float innerWidth = DetailWidth - pad * 2f;
             float y = paneY + pad - 6f;
 
-            _detailName = NewText("DetailName", _canvasRoot.transform, 42f,
+            _detailName = NewText("DetailName", parent, 42f,
                 new Color(1f, 0.95f, 0.4f), TextAlignmentOptions.TopLeft, FontStyles.Bold);
             Place(_detailName.rectTransform, x, y, innerWidth, 52f);
             y += 54f;
 
-            _detailMeta = NewText("DetailMeta", _canvasRoot.transform, 19f,
+            _detailMeta = NewText("DetailMeta", parent, 19f,
                 new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.TopLeft);
             Place(_detailMeta.rectTransform, x, y, innerWidth, 28f);
             y += 34f;
 
-            _detailDescription = NewText("DetailDescription", _canvasRoot.transform, 22f,
+            _detailDescription = NewText("DetailDescription", parent, 22f,
                 new Color(0.94f, 0.97f, 1f), TextAlignmentOptions.TopLeft);
             Place(_detailDescription.rectTransform, x, y, innerWidth, 92f);
             EnableShrinkToFit(_detailDescription, 22f, 20f);
             y += 98f;
 
-            TextMeshProUGUI howToHeader = NewText("HowToHeader", _canvasRoot.transform, 19f,
+            TextMeshProUGUI howToHeader = NewText("HowToHeader", parent, 19f,
                 new Color(1f, 0.82f, 0.3f), TextAlignmentOptions.TopLeft, FontStyles.Bold);
             Place(howToHeader.rectTransform, x, y, innerWidth, 26f);
             howToHeader.text = "YOUR TEAM PLAN";
@@ -418,7 +516,7 @@ namespace CheddarAndCocoa.Game
             float challengeY = buttonY - 34f;
             float howToHeight = Mathf.Max(80f, challengeY - 8f - y);
 
-            _detailHowTo = NewText("DetailHowTo", _canvasRoot.transform, 22f,
+            _detailHowTo = NewText("DetailHowTo", parent, 22f,
                 new Color(0.94f, 0.97f, 1f), TextAlignmentOptions.TopLeft);
             Place(_detailHowTo.rectTransform, x, y, innerWidth, howToHeight);
             EnableShrinkToFit(_detailHowTo, 22f, DetailTextMinimumSize);
@@ -431,7 +529,7 @@ namespace CheddarAndCocoa.Game
             _howToAreaHeight = howToHeight;
             BuildTeamPlanChipRows();
 
-            _detailChallenge = NewText("DetailChallenge", _canvasRoot.transform, 19f,
+            _detailChallenge = NewText("DetailChallenge", parent, 19f,
                 new Color(0.9f, 0.95f, 1f), TextAlignmentOptions.TopLeft);
             Place(_detailChallenge.rectTransform, x, challengeY, innerWidth, 28f);
 
@@ -440,7 +538,7 @@ namespace CheddarAndCocoa.Game
             // mission than the one on screen, which read as confusing rather than helpful. One
             // full-width primary action per screen now; the Y-button shortcut (see ControlsHint)
             // still gets players to the recommended adventure from anywhere.
-            _startButton = BuildButton("StartButton", x, buttonY, innerWidth, buttonHeight,
+            _startButton = BuildButtonOn("StartButton", parent, x, buttonY, innerWidth, buttonHeight,
                 string.Empty, out _startLabel);
             _startButton.onClick.AddListener(() => _game.StartSelectedMission());
         }
@@ -451,9 +549,10 @@ namespace CheddarAndCocoa.Game
         // a mission with chip data.
         private void BuildTeamPlanChipRows()
         {
+            Transform parent = _libraryRoot != null ? _libraryRoot.transform : _canvasRoot.transform;
             for (int i = 0; i < MaxTeamPlanChipRows; i++)
             {
-                RectTransform root = NewRect($"TeamPlanChipRow_{i}", _canvasRoot.transform);
+                RectTransform root = NewRect($"TeamPlanChipRow_{i}", parent);
                 root.gameObject.SetActive(false);
                 var row = new TeamPlanChipRow { Root = root.gameObject };
 
@@ -503,13 +602,15 @@ namespace CheddarAndCocoa.Game
 
         private void Sync()
         {
-            int count = _game.MissionSelectOptionCount;
-            int page = _game.SelectedMissionPage;
-            int pageStart = page * GameManager.MissionSelectTilesPerPage;
+            bool libraryOpen = _game.MissionSelectLibraryOpen;
+            if (_homeRoot != null) _homeRoot.SetActive(!libraryOpen);
+            if (_libraryRoot != null) _libraryRoot.SetActive(libraryOpen);
 
-            // Couch test 2026-07-24: the zero-state greeting line was flagged "Remove this".
-            // Family Night / Puppy Mode still deserve a quiet status line so parents see the
-            // kid-friendly defaults without a banner.
+            _controlsHint.text = libraryOpen
+                ? TvPresentation.LibraryControlsHint
+                : TvPresentation.LivingRoomControlsHint;
+
+            int count = _game.MissionSelectOptionCount;
             if (_game.SessionMissionsPlayed == 0)
             {
                 string familyBits = _game.PuppyModeEnabled ? "Puppy Mode ON" : "Puppy Mode OFF";
@@ -524,6 +625,13 @@ namespace CheddarAndCocoa.Game
                     $"{_game.SessionUniqueMissionsCompleted}/{count} explored • " +
                     $"{_game.SessionFlawlessClears} flawless";
             }
+
+            if (!libraryOpen) SyncHome();
+
+            // Keep tile/detail data fresh even while the home CTA is up so tests and a later
+            // "More Adventures" open never show stale Pee Break cold-start selection.
+            int page = _game.SelectedMissionPage;
+            int pageStart = page * GameManager.MissionSelectTilesPerPage;
             _pageLabel.text =
                 $"Adventure Library  •  Page {page + 1} of {_game.MissionSelectPageCount}";
 
@@ -532,6 +640,7 @@ namespace CheddarAndCocoa.Game
                 TileSlot tile = _tiles[slot];
                 int index = pageStart + slot;
                 bool active = index < count;
+                // Roots stay active for ActiveTileCount/tests; the library parent hides the grid.
                 tile.Root.SetActive(active);
                 if (!active) continue;
 
@@ -546,14 +655,27 @@ namespace CheddarAndCocoa.Game
                 tile.BadgeCode.text = ArenaHud.MissionBadgeCodeFor(variant);
                 tile.Name.text = GameManager.BuildMissionDefinition(variant).Name;
                 tile.Name.color = selected ? new Color(1f, 0.92f, 0.42f) : new Color(0.95f, 0.98f, 1f);
-                // Couch test 2026-07-24: "remove the 'recommended, New' line - we don't need
-                // that" - the accent strip/badge color and the detail panel's RECOMMENDED tag
-                // already carry that signal without adding a second text line under every tile.
                 tile.Status.text = _game.MissionSelectStatusFor(variant);
                 tile.SelectionGlow.enabled = selected;
             }
 
             SyncDetail();
+        }
+
+        private void SyncHome()
+        {
+            if (_fridgeSummary != null)
+                _fridgeSummary.text = _game.Fridge != null
+                    ? _game.Fridge.HomeSummaryLine()
+                    : "Fridge is empty - first Family Night pins the magnets.";
+
+            bool familyFocus = _game.MissionSelectHomeFocus == 0;
+            if (_familyNightGlow != null) _familyNightGlow.enabled = familyFocus;
+            if (_moreAdventuresGlow != null) _moreAdventuresGlow.enabled = !familyFocus;
+            if (_familyNightLabel != null)
+                _familyNightLabel.text = familyFocus ? "▶  FAMILY NIGHT" : "FAMILY NIGHT";
+            if (_moreAdventuresLabel != null)
+                _moreAdventuresLabel.text = familyFocus ? "More Adventures" : "▶  More Adventures";
         }
 
         /// <summary>
@@ -617,7 +739,7 @@ namespace CheddarAndCocoa.Game
             _detailBadgeCode.text = ArenaHud.MissionBadgeCodeFor(variant);
             _detailName.text = _game.SelectedMissionName;
             string recommendation = variant == _game.CouchTestFocusVariant
-                ? "<b><color=#ffd75e>RECOMMENDED</color></b> • "
+                ? "<b><color=#ffd75e>FAMILY STARTER</color></b> • "
                 : string.Empty;
             _detailMeta.text = $"{recommendation}{_game.MissionSelectDetailsFor(variant)} • {_game.MissionSelectStatusFor(variant)}";
             _detailDescription.text = MissionInstructionCatalog.DescriptionFor(variant);
@@ -633,10 +755,10 @@ namespace CheddarAndCocoa.Game
             float x = DetailX + pad;
             float innerWidth = DetailWidth - pad * 2f;
             float buttonY = ContentTop + ContentHeight - pad - 64f;
-            bool isRecommended = variant == _game.CouchTestFocusVariant;
+            bool isStarter = variant == _game.CouchTestFocusVariant;
             Place(_startButton.GetComponent<RectTransform>(), x, buttonY, innerWidth, 64f);
-            _startLabel.text = isRecommended
-                ? "Start Recommended Adventure"
+            _startLabel.text = isStarter
+                ? "Start Backyard Rescue"
                 : $"Start {_game.SelectedMissionName}";
         }
 

@@ -302,13 +302,13 @@ namespace CheddarAndCocoa.Tests
             Assert.IsTrue(game.MissionSelectVisible);
             Assert.AreEqual(GameManager.FlowState.MissionSelect, game.CurrentFlow);
             Assert.AreEqual(26, game.MissionSelectOptionCount);
-            Assert.AreEqual(GameManager.MissionVariant.OperationPeeBreak, game.SelectedMissionVariant);
-            Assert.AreEqual("Operation Pee Break", game.SelectedMissionName);
-            Assert.That(game.SelectedMissionReadinessLabel, Does.Contain("Readability gate: READY"));
-            Assert.That(game.SelectedMissionReadinessLabel, Does.Contain("Social manipulation"));
-            Assert.AreEqual(GameManager.MissionVariant.OperationPeeBreak, game.CouchTestFocusVariant);
-            Assert.That(game.CouchTestFocusLabel, Does.Contain("COUCH TEST FOCUS"));
-            Assert.That(game.CouchTestFocusLabel, Does.Contain("Operation Pee Break"));
+            Assert.AreEqual(GameManager.MissionVariant.BackyardRescue, game.SelectedMissionVariant);
+            Assert.AreEqual("Backyard Rescue", game.SelectedMissionName);
+            Assert.IsFalse(game.MissionSelectLibraryOpen, "Cold start should show Family Night home, not the full library.");
+            Assert.AreEqual(GameManager.MissionVariant.BackyardRescue, game.CouchTestFocusVariant);
+            Assert.That(game.CouchTestFocusLabel, Does.Contain("FAMILY START"));
+            Assert.That(game.CouchTestFocusLabel, Does.Contain("Backyard Rescue"));
+            Assert.IsNotNull(game.Fridge);
             Assert.That(game.FamilyShowcaseShortcutLabel, Does.Contain("F7 Backyard"));
             Assert.That(game.FamilyShowcaseShortcutLabel, Does.Contain("F6 Kitchen"));
             Assert.That(game.FamilyShowcaseShortcutLabel, Does.Contain("F8 Weenies"));
@@ -978,8 +978,8 @@ namespace CheddarAndCocoa.Tests
             // longer sits on the exact-multiple boundary Skunk Blast Mayhem had landed it on.
             Assert.AreEqual(3, game.MissionSelectPageCount);
             game.SelectCouchTestFocusMission();
-            Assert.AreEqual(GameManager.MissionVariant.OperationPeeBreak, game.SelectedMissionVariant,
-                "The couch-test focus shortcut should make the active deep slice one action away from cold start.");
+            Assert.AreEqual(GameManager.MissionVariant.BackyardRescue, game.SelectedMissionVariant,
+                "The family focus shortcut should land on Backyard, never Pee Break cold-start.");
             game.SelectKitchenShowcaseMission();
             Assert.AreEqual(GameManager.MissionVariant.KitchenFoodFrenzy, game.SelectedMissionVariant,
                 "The family-showcase Kitchen shortcut should make the chaos warmup one action away.");
@@ -993,8 +993,7 @@ namespace CheddarAndCocoa.Tests
             Assert.AreEqual(GameManager.MissionVariant.LeashWalk, game.SelectedMissionVariant,
                 "The family-showcase Walkies shortcut should make the physical-comedy reset one action away.");
             game.SelectCouchTestFocusMission();
-            Assert.That(game.SelectedMissionChallengeLabel, Does.Contain("Pawfect signal"));
-            Assert.That(game.SelectedMissionReadinessLabel, Does.Contain("Social manipulation"));
+            Assert.AreEqual(GameManager.MissionVariant.BackyardRescue, game.SelectedMissionVariant);
             Assert.That(game.MissionSelectDetailsFor(GameManager.MissionVariant.OperationPeeBreak), Does.Contain("8m"));
             Assert.AreEqual(480f, GameManager.BuildMissionDefinition(GameManager.MissionVariant.OperationPeeBreak).RoundSeconds);
             Assert.That(GameManager.MissionChallengeLabelFor(GameManager.MissionVariant.OperationPeeBreak), Does.Contain("0 misreads"));

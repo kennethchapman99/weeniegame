@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using CheddarAndCocoa.Dogs;
 using CheddarAndCocoa.Game;
+using CheddarAndCocoa.Input;
 
 namespace CheddarAndCocoa.Game
 {
@@ -33,7 +34,7 @@ namespace CheddarAndCocoa.Game
         private Vector2 _pauseStickHeld;
         public const string PlayerOwnershipLabel = "P1 Cheddar: WASD move, Space bark, E interact, L-Shift jump, Q wrestle  |  P2 Cocoa: Arrows move, Enter bark, R-Shift interact, Slash jump, Quote wrestle";
         public const string PlayerIdentityLabel = "P1 CHEDDAR  •  P2 COCOA";
-        public const string PadControlsLabel = "Switch-style: left stick moves  |  Y / West barks  |  X / North interacts  |  A / East jumps  |  B / South wrestles";
+        public static string PadControlsLabel => ControllerGlyphs.OneLineControls(ControllerGlyphs.DetectPrimaryStyle());
         public const string BuddyPadControlsLabel = "Buddy Pad: L-stick+LB/LT = Cheddar  |  R-stick+RB/RT = Cocoa  •  Pause ▸ BUDDY PAD ON";
         public const int GameplayObjectiveFontSize = 28;
         public const int GameplayIdentityFontSize = 22;
@@ -428,12 +429,16 @@ namespace CheddarAndCocoa.Game
             {
                 DrawSessionSummary();
             }
+            else if (_game.FamilyNightCompleteVisible)
+            {
+                DrawFamilyNightCompleteCard();
+            }
             else
             {
                 DrawGameplayHud();
             }
 
-            if (!_game.EndScreenVisible && !_game.SessionSummaryVisible)
+            if (!_game.EndScreenVisible && !_game.SessionSummaryVisible && !_game.FamilyNightCompleteVisible)
             {
                 // F1 / backquote remains the observer's way into diagnostics. The playtest switch
                 // only appears after that explicit request, so family-facing play has no debug UI.
@@ -541,7 +546,10 @@ namespace CheddarAndCocoa.Game
             DrawTintedRect(new Rect(resume.x - 6f, resume.y - 6f, resume.width + 12f, resume.height + 12f),
                 new Color(1f, 1f, 1f, 0.18f + pulse * 0.24f));
             DrawTintedRect(resume, new Color(0.12f, 0.42f, 0.24f, 0.98f));
-            GUI.Label(resume, "PRESS ANY Y / X / A / B ACTION  •  RESUME", _mid);
+            var resumeLabels = ControllerGlyphs.PrimaryLabels();
+            GUI.Label(resume,
+                $"PRESS ANY {resumeLabels.Bark} / {resumeLabels.Interact} / {resumeLabels.Jump} / {resumeLabels.Wrestle}  •  RESUME",
+                _mid);
         }
 
         private void DrawStruggleDogCard(Rect rect, DogId dog, string player, Color accent,
@@ -555,11 +563,13 @@ namespace CheddarAndCocoa.Game
             GUI.Label(new Rect(rect.x + 28f, rect.y + 18f, rect.width - 56f, 42f),
                 ownsTurn ? $"{player}  •  YOUR TURN" : player, _tutorialHeading);
 
+            var coachVerbs = CoachVerbsForPad();
+            bool showKeys = ControllerGlyphs.PreferKeyboardHints();
             GameManager.TutorialActionStep? action = _game.StruggleTutorialActionFor(dog);
             if (action.HasValue)
             {
-                int actionIndex = Mathf.Clamp((int)action.Value, 0, CoachVerbs.Length - 1);
-                var verb = CoachVerbs[actionIndex];
+                int actionIndex = Mathf.Clamp((int)action.Value, 0, coachVerbs.Length - 1);
+                var verb = coachVerbs[actionIndex];
                 float glyphSize = Mathf.Clamp(rect.width * 0.24f, 96f, 154f);
                 var glyph = new Rect(rect.x + 32f, rect.y + 78f, glyphSize, glyphSize);
                 DrawTintedRect(new Rect(glyph.x - 10f, glyph.y - 10f, glyph.width + 20f, glyph.height + 20f),
@@ -567,7 +577,7 @@ namespace CheddarAndCocoa.Game
                 DrawTintedRect(glyph, verb.color);
                 GUI.Label(glyph, verb.glyph, _promptGlyph);
                 GUI.Label(new Rect(glyph.x - 24f, glyph.yMax + 14f, glyph.width + 48f, 42f),
-                    $"PAD {verb.glyph}  /  {keys[actionIndex]}", _small);
+                    showKeys ? $"PAD {verb.glyph}  /  {keys[actionIndex]}" : $"PAD {verb.glyph}", _small);
                 GUI.Label(new Rect(glyph.xMax + 28f, glyph.y + 8f,
                         Mathf.Max(100f, rect.xMax - glyph.xMax - 52f), 120f),
                     $"PRESS {verb.label}", _big);
@@ -581,7 +591,7 @@ namespace CheddarAndCocoa.Game
                 DrawTintedRect(stick, new Color(0.18f, 0.42f, 0.62f, 0.96f));
                 GUI.Label(stick, "↑\n← ● →\n↓", _promptGlyph);
                 GUI.Label(new Rect(stick.x - 24f, stick.yMax + 14f, stick.width + 48f, 42f),
-                    "LEFT STICK  /  MOVE KEYS", _small);
+                    showKeys ? "LEFT STICK  /  MOVE KEYS" : "LEFT STICK", _small);
                 GUI.Label(new Rect(stick.xMax + 28f, stick.y + 8f,
                         Mathf.Max(100f, rect.xMax - stick.xMax - 52f), 120f),
                     "MOVE TO\nYOUR ARROW", _big);
@@ -848,17 +858,20 @@ namespace CheddarAndCocoa.Game
             GUI.color = previousColor;
         }
 
-        // Shared verb table for the always-on Button Guide coach: glyph, couch-word, action color,
-        // and the action-step identity so a mission's IMissionCoachHint can light the matching cell.
-        private static readonly (string glyph, string label, Color color, GameManager.TutorialActionStep step)[] CoachVerbs =
-        {
-            ("Y", "BARK", GlyphBark, GameManager.TutorialActionStep.Bark),
-            ("X", "USE", GlyphInteract, GameManager.TutorialActionStep.Interact),
-            ("A", "JUMP", GlyphJump, GameManager.TutorialActionStep.Jump),
-            ("B", "PLAY", GlyphWrestle, GameManager.TutorialActionStep.Wrestle),
-        };
         private static readonly string[] CoachCheddarKeys = { "SPACE", "E", "L-SHIFT", "Q" };
         private static readonly string[] CoachCocoaKeys = { "ENTER", "R-SHIFT", "/", "'" };
+
+        private static (string glyph, string label, Color color, GameManager.TutorialActionStep step)[] CoachVerbsForPad()
+        {
+            var labels = ControllerGlyphs.PrimaryLabels();
+            return new[]
+            {
+                (labels.Bark, "BARK", GlyphBark, GameManager.TutorialActionStep.Bark),
+                (labels.Interact, "USE", GlyphInteract, GameManager.TutorialActionStep.Interact),
+                (labels.Jump, "JUMP", GlyphJump, GameManager.TutorialActionStep.Jump),
+                (labels.Wrestle, "PLAY", GlyphWrestle, GameManager.TutorialActionStep.Wrestle),
+            };
+        }
 
         /// <summary>
         /// Always-on couch coach (default on, toggle in pause COMFORT): a persistent, glanceable
@@ -885,13 +898,15 @@ namespace CheddarAndCocoa.Game
             float colWidth = (box.width - 32f - colGap) * 0.5f;
             var cheddarCol = new Rect(box.x + 16f, box.y + 34f, colWidth, h - 42f);
             var cocoaCol = new Rect(cheddarCol.xMax + colGap, cheddarCol.y, colWidth, cheddarCol.height);
-            DrawCoachColumn(cheddarCol, "P1 CHEDDAR", CheddarAccent, CoachCheddarKeys,
+            var verbs = CoachVerbsForPad();
+            DrawCoachColumn(cheddarCol, "P1 CHEDDAR", CheddarAccent, CoachCheddarKeys, verbs,
                 _game.CoachActionFor(DogId.Cheddar), roleOwner == DogId.Cheddar);
-            DrawCoachColumn(cocoaCol, "P2 COCOA", CocoaAccent, CoachCocoaKeys,
+            DrawCoachColumn(cocoaCol, "P2 COCOA", CocoaAccent, CoachCocoaKeys, verbs,
                 _game.CoachActionFor(DogId.Cocoa), roleOwner == DogId.Cocoa);
         }
 
         private void DrawCoachColumn(Rect col, string player, Color accent, string[] keys,
+            (string glyph, string label, Color color, GameManager.TutorialActionStep step)[] verbs,
             GameManager.TutorialActionStep? coachAction, bool isTurn)
         {
             DrawTintedRect(col, new Color(0.04f, 0.07f, 0.09f, 0.9f));
@@ -905,24 +920,25 @@ namespace CheddarAndCocoa.Game
                 GUI.Label(new Rect(col.xMax - 128f, col.y + 4f, 118f, 24f), "◀ YOUR TURN", _small);
 
             const float btnSize = 38f;
-            float btnGap = (col.width - 24f - btnSize * CoachVerbs.Length) / (CoachVerbs.Length - 1);
+            float btnGap = (col.width - 24f - btnSize * verbs.Length) / (verbs.Length - 1);
             float rowY = col.y + 32f;
-            for (int i = 0; i < CoachVerbs.Length; i++)
+            for (int i = 0; i < verbs.Length; i++)
             {
-                var verb = CoachVerbs[i];
+                var verb = verbs[i];
                 float bx = col.x + 12f + i * (btnSize + btnGap);
                 bool now = coachAction.HasValue && coachAction.Value == verb.step;
                 var rect = new Rect(bx, rowY, btnSize, btnSize);
                 if (now)
                 {
-                    // Ring the exact button the mission is asking for right now, so "which button
-                    // AND when" reads at a glance without hiding the other three.
                     DrawTintedRect(new Rect(rect.x - 4f, rect.y - 4f, rect.width + 8f, rect.height + 8f),
                         new Color(1f, 1f, 1f, 0.35f + pulse * 0.45f));
                 }
                 DrawPadButton(rect, verb.glyph, verb.label, verb.color);
-                var keyRect = new Rect(bx - btnGap * 0.5f, rowY + btnSize + 20f, btnSize + btnGap, 24f);
-                GUI.Label(keyRect, keys[i], _small);
+                if (ControllerGlyphs.PreferKeyboardHints())
+                {
+                    var keyRect = new Rect(bx - btnGap * 0.5f, rowY + btnSize + 20f, btnSize + btnGap, 24f);
+                    GUI.Label(keyRect, keys[i], _small);
+                }
                 if (now)
                     GUI.Label(new Rect(rect.x - 10f, rect.y - 20f, rect.width + 20f, 18f), "NOW", _small);
             }
@@ -978,38 +994,48 @@ namespace CheddarAndCocoa.Game
 
         private void DrawControlGuide(Rect rect)
         {
+            bool showKeyboard = ControllerGlyphs.PreferKeyboardHints();
             const float gap = 14f;
-            float panelWidth = (rect.width - gap) * 0.5f;
-            var keyboardPanel = new Rect(rect.x, rect.y, panelWidth, rect.height);
-            var padPanel = new Rect(keyboardPanel.xMax + gap, rect.y, panelWidth, rect.height);
-            DrawTintedRect(keyboardPanel, new Color(0.04f, 0.07f, 0.09f, 0.96f));
+            Rect keyboardPanel;
+            Rect padPanel;
+            if (showKeyboard)
+            {
+                float panelWidth = (rect.width - gap) * 0.5f;
+                keyboardPanel = new Rect(rect.x, rect.y, panelWidth, rect.height);
+                padPanel = new Rect(keyboardPanel.xMax + gap, rect.y, panelWidth, rect.height);
+                DrawTintedRect(keyboardPanel, new Color(0.04f, 0.07f, 0.09f, 0.96f));
+                GUI.Label(new Rect(keyboardPanel.x + 10f, keyboardPanel.y + 4f, keyboardPanel.width - 20f, 28f),
+                    "KEYBOARD", _hud);
+                DrawKeyboardPlayer(keyboardPanel, keyboardPanel.y + 38f, "P1 CHEDDAR", "W A S D", "SPACE", "E", "L-SHIFT", "Q");
+                DrawKeyboardPlayer(keyboardPanel, keyboardPanel.y + 146f, "P2 COCOA", "ARROW KEYS", "ENTER", "R-SHIFT", "/", "'");
+            }
+            else
+            {
+                padPanel = rect;
+            }
+
             DrawTintedRect(padPanel, new Color(0.04f, 0.07f, 0.09f, 0.96f));
 
-            GUI.Label(new Rect(keyboardPanel.x + 10f, keyboardPanel.y + 4f, keyboardPanel.width - 20f, 28f),
-                "KEYBOARD", _hud);
-            DrawKeyboardPlayer(keyboardPanel, keyboardPanel.y + 38f, "P1 CHEDDAR", "W A S D", "SPACE", "E", "L-SHIFT", "Q");
-            DrawKeyboardPlayer(keyboardPanel, keyboardPanel.y + 146f, "P2 COCOA", "ARROW KEYS", "ENTER", "R-SHIFT", "/", "'");
-
+            var style = ControllerGlyphs.DetectPrimaryStyle();
+            if (style == ControllerGlyphs.FaceStyle.Keyboard)
+                style = ControllerGlyphs.FaceStyle.Xbox;
+            var labels = ControllerGlyphs.LabelsFor(style);
             GUI.Label(new Rect(padPanel.x + 10f, padPanel.y + 4f, padPanel.width - 20f, 28f),
-                "NINTENDO SWITCH-STYLE CONTROLLER", _hud);
+                ControllerGlyphs.PadGuideTitle(style), _hud);
             DrawTintedRect(new Rect(padPanel.x + 54f, padPanel.y + 56f, padPanel.width - 108f, 158f),
                 new Color(0.12f, 0.16f, 0.19f, 0.98f));
             GUI.Label(new Rect(padPanel.x + 74f, padPanel.y + 72f, 128f, 54f), "LEFT STICK\nMOVE", _small);
-            // Couch test 2026-07-24: 50px horizontal leg spacing left "INTERACT" (the longest
-            // action word) overlapping the Y/A buttons' labels below it. Wider horizontal legs
-            // plus DrawPadButton's tighter, non-wrapping label box (_padLabel) give every label
-            // clear room; vertical offsets are unchanged so the diamond still fits the panel box.
             float cx = padPanel.xMax - 150f;
             float cy = padPanel.y + 124f;
             const float leg = 62f;
-            DrawPadButton(new Rect(cx - leg, cy - 22f, 42f, 42f), "Y", "BARK", GlyphBark);
-            DrawPadButton(new Rect(cx, cy - 70f, 42f, 42f), "X", "INTERACT", GlyphInteract);
-            DrawPadButton(new Rect(cx + leg, cy - 22f, 42f, 42f), "A", "JUMP", GlyphJump);
-            DrawPadButton(new Rect(cx, cy + 26f, 42f, 42f), "B", "WRESTLE", GlyphWrestle);
+            DrawPadButton(new Rect(cx - leg, cy - 22f, 42f, 42f), labels.Bark, "BARK", GlyphBark);
+            DrawPadButton(new Rect(cx, cy - 70f, 42f, 42f), labels.Interact, "INTERACT", GlyphInteract);
+            DrawPadButton(new Rect(cx + leg, cy - 22f, 42f, 42f), labels.Jump, "JUMP", GlyphJump);
+            DrawPadButton(new Rect(cx, cy + 26f, 42f, 42f), labels.Wrestle, "WRESTLE", GlyphWrestle);
             // CF1.1: the card no longer auto-dismisses on a timer, so this is now the only way it
             // closes - say what accept does, not "early" (there's no longer a timer to beat).
             GUI.Label(new Rect(padPanel.x + 14f, padPanel.yMax - 44f, padPanel.width - 28f, 34f),
-                "BARK OR INTERACT WHEN READY", _small);
+                $"BARK ({labels.Bark}) OR INTERACT ({labels.Interact}) WHEN READY", _small);
         }
 
         private void DrawKeyboardPlayer(Rect panel, float y, string player, string move, string bark, string interact, string jump, string wrestle)
@@ -1137,9 +1163,42 @@ namespace CheddarAndCocoa.Game
             if (DrawResultButton(layout.Buttons[2], _game.EndMissionSelectActionLabel, false))
                 _game.ReturnToMissionSelect();
 
-            GUI.Label(layout.ButtonHints[0], "R / Enter / Start", _resultHint);
-            GUI.Label(layout.ButtonHints[1], "N / Right Shoulder", _resultHint);
-            GUI.Label(layout.ButtonHints[2], "M / Escape", _resultHint);
+            bool padHints = ControllerGlyphs.PreferPadHints;
+            GUI.Label(layout.ButtonHints[0], padHints ? "A / Start" : "A / Start  •  R / Enter", _resultHint);
+            GUI.Label(layout.ButtonHints[1], padHints ? "RB / D-pad →" : "RB / D-pad →  •  N", _resultHint);
+            GUI.Label(layout.ButtonHints[2], padHints ? "B / Menu" : "B / Menu  •  M / Esc", _resultHint);
+        }
+
+        private void DrawFamilyNightCompleteCard()
+        {
+            var layout = BuildResultOverlayLayout(VirtualWidth, VirtualHeight);
+            DrawTintedRect(layout.Backdrop, new Color(0f, 0f, 0f, 0.72f));
+            DrawHudOverlay(layout.Card);
+            DrawTintedRect(layout.Card, new Color(0.015f, 0.025f, 0.03f, 0.92f));
+            DrawTintedRect(new Rect(layout.Card.x, layout.Card.y, layout.Card.width, 9f),
+                new Color(1f, 0.82f, 0.28f));
+
+            GUI.Label(layout.Headline, _game.FamilyNightCompleteHeadline, _resultHeadline);
+            GUI.Label(layout.Subtitle, "You did it!", _resultSubtitle);
+            GUI.Label(layout.Score, _game.FamilyNightCompleteSummary, _resultBody);
+            GUI.Label(layout.Flavor, "Cheddar caused chaos. Cocoa kept the standards. Sue gets the remote.", _resultBody);
+            GUI.Label(layout.Challenge,
+                _game.Fridge != null ? _game.Fridge.HomeSummaryLine() : string.Empty, _resultHint);
+
+            if (DrawResultButton(layout.Buttons[0], "Play Again", true))
+                _game.ReplayFamilyNight();
+            if (DrawResultButton(layout.Buttons[1], "Mission Select", false))
+                _game.ReturnToMissionSelect();
+            if (DrawResultButton(layout.Buttons[2], "More Adventures", false))
+            {
+                _game.ReturnToMissionSelect();
+                _game.OpenMissionLibrary();
+            }
+
+            bool padHints = ControllerGlyphs.PreferPadHints;
+            GUI.Label(layout.ButtonHints[0], padHints ? "A / Start" : "A / Start  •  Enter", _resultHint);
+            GUI.Label(layout.ButtonHints[1], padHints ? "B / Menu" : "B / Menu  •  Esc", _resultHint);
+            GUI.Label(layout.ButtonHints[2], padHints ? "RB" : "RB  •  N", _resultHint);
         }
 
         private void DrawPlaytestOverlay()

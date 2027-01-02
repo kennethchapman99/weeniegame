@@ -41,8 +41,10 @@ namespace CheddarAndCocoa.Tests
         [Test]
         public void LivingRoomControlsHint_NamesControllerFamilyNight()
         {
-            StringAssert.Contains("LB Family Night", TvPresentation.LivingRoomControlsHint);
+            StringAssert.Contains("Family Night", TvPresentation.LivingRoomControlsHint);
+            StringAssert.Contains("LB", TvPresentation.LivingRoomControlsHint);
             StringAssert.Contains("LB / F10", FamilyPlayAssist.FamilyNightShortcutLabel);
+            StringAssert.Contains("Backyard", TvPresentation.LibraryControlsHint);
         }
 
         [Test]

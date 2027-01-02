@@ -10,8 +10,8 @@ dog-life adventures built around communication, asymmetric roles, readable chaos
 
 ## Play with the family (start here)
 
-**Best path tonight (Apple TV):** pair pads → `./scripts/install-to-appletv.sh` → **LB Family Night**.  
-**Best path tonight (Mac editor):** Unity Arena → **F10 / LB Family Night** → Puppy Mode stays ON.
+**Best path tonight (Apple TV):** pair pads → `./scripts/install-to-appletv.sh` → press **A** on the big **Family Night** button (LB still works).  
+**Best path tonight (Mac editor):** Unity Arena → **A / F10 / LB Family Night** → Puppy Mode stays ON. Cold start never opens Pee Break.
 
 ### Apple TV — one-time setup
 
@@ -41,7 +41,7 @@ Full notes: [`docs/APPLE-TV.md`](docs/APPLE-TV.md).
 3. Open `Assets/Scenes/ArenaScene.unity` → press **Play**.
 4. Or run a packaged Mac build if you have one: `unity/builds/dev/CheddarAndCocoa-Arena.app`.
 
-### Family Night playlist (**LB** / F10)
+### Family Night playlist (**A** on home · **LB** / F10)
 
 1. Backyard Rescue — meet the dogs  
 2. Kitchen Falling Food Frenzy — biggest laughs  
@@ -49,26 +49,31 @@ Full notes: [`docs/APPLE-TV.md`](docs/APPLE-TV.md).
 4. Walkies on the Leash — leash tug fun  
 5. Operation Pee Break — personal finale  
 
-After each clear, press **Next** (right shoulder / D-pad right) — Family Night keeps the order.
+After each clear, press **Next** (RB / D-pad right). After Pee Break, the **Family Night Complete** card offers Play Again. **More Adventures** opens the full library.
 
 ### Controls
 
+Face-button **glyphs match the pad in your hands** (Xbox / PlayStation / Switch / keyboard).
+
 | Setup | Cheddar (P1) | Cocoa (P2) |
 | --- | --- | --- |
-| Two controllers | Left stick + Y bark / X interact | Left stick + Y bark / X interact |
+| Two controllers | Left stick + bark / use on the west/north face buttons | Same on pad 2 |
+| Xbox stickers | **X** bark · **Y** use · **B** jump · **A** play | Same |
 | One controller (Buddy Pad) | L-stick + LB/LT | R-stick + RB/RT |
 | Siri Remote (fallback) | Touch surface move · click = A · Menu = back | — |
 | Keyboard (Mac only) | WASD, Space bark, E interact | Arrows, Enter bark, R-Shift interact |
 
-Menus / Pause / mission picker: D-pad or stick to choose · **A** confirm · **B / Menu** back ·
-**Start** pause · **LB** Family Night. No keyboard or mouse needed on Apple TV.
+Menus: D-pad / stick choose · **A** confirm · **B / Menu** back · **Start** pause.
+End cards prefer **A Replay · RB Next · B Mission Select** when a pad is connected.
 
 Pause Comfort toggles: **Audio / Rumble / Shake / Guide / Puppy / Buddy Pad**.
 
 - **Puppy Mode** (default ON): longer timers, softer hazards, wider bark ranges, earlier help.
 - **Buddy Pad**: dual-stick split on one controller (auto-on for a single pad on Apple TV).
+- **Fridge scoreboard**: best stars/scores persist across nights (mission select home + end cards).
 
-Full host script, house rules, and challenge ideas: **[`docs/FAMILY-PLAY-GUIDE.md`](docs/FAMILY-PLAY-GUIDE.md)**.
+Full host script: **[`docs/FAMILY-PLAY-GUIDE.md`](docs/FAMILY-PLAY-GUIDE.md)**.  
+Sue retest checklist: **[`docs/SUE-FAMILY-NIGHT-COUCH-RETEST.md`](docs/SUE-FAMILY-NIGHT-COUCH-RETEST.md)**.
 
 ## Deeper docs
 

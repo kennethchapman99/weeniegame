@@ -62,6 +62,9 @@ namespace CheddarAndCocoa.Game
         public static int BumpFont(int baseSize) => baseSize + FontBump;
 
         public static string LivingRoomControlsHint =>
-            "D-pad / stick choose  •  A starts  •  Y Recommended  •  LB Family Night  •  Menu / B back";
+            "A starts Family Night  •  D-pad chooses  •  More Adventures in the list  •  LB also starts Family Night  •  Menu / B back";
+
+        public static string LibraryControlsHint =>
+            "D-pad / stick choose  •  A starts  •  Y highlights Backyard  •  Menu / B back to Family Night";
     }
 }
