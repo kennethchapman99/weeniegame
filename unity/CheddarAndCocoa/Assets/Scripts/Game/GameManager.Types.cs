@@ -8,7 +8,7 @@ namespace CheddarAndCocoa.Game
     public sealed partial class GameManager : MonoBehaviour
     {
         public enum State { Intro, Playing, PredatorWarning, PredatorAttack, LevelClear, GameOver }
-        public enum FlowState { MissionSelect, Playing, EndScreen, SessionSummary }
+        public enum FlowState { MissionSelect, Playing, EndScreen, SessionSummary, FamilyNightComplete }
         public enum RoundModifier { SquirrelTrouble, ZoomiesSurge, PancakePanic }
         public enum MissionOutcome { InProgress, Clear, Failed }
         public enum MissionVariant { BackyardRescue, SnackHeist, SockPanic, SquirrelConspiracy, EagleShadowPanic, CoyotesFence, WeenieRoundup, ScentSearch, ThunderstormComfort, MarkTheYard, LeashWalk, CarRide, GateCrash, TableStealth, SquirrelSwitcheroo, WalkCampaign, BoneRelay, GreatEscape, ChaosMachine, BlanketCatch, KitchenFoodFrenzy, OperationPeeBreak, BabyBirdBedlam, SkunkBlastMayhem, TickInvasion, BurrMaze }

@@ -50,11 +50,18 @@ namespace CheddarAndCocoa.Tests
             // Couch test 2026-07-24: the "Cheddar + Cocoa Adventures" title banner and the
             // "START HERE: ... four-part teamwork story" line were both flagged "Remove this" -
             // only the controls hint remains up top now.
-            Assert.That(screen.ControlsHintText, Does.Contain("Y selects Recommended"));
+            Assert.That(screen.ControlsHintText, Does.Contain("Family Night"));
+            Assert.IsTrue(screen.HomeVisible, "Cold start should land on the Family Night home CTA.");
+            Assert.That(screen.FamilyNightButtonText, Does.Contain("FAMILY NIGHT"));
             string playerFacingHeader = screen.ControlsHintText.ToLowerInvariant();
             Assert.That(playerFacingHeader, Does.Not.Contain("couch test"));
             Assert.That(playerFacingHeader, Does.Not.Contain("family shortcut"));
             Assert.That(playerFacingHeader, Does.Not.Contain("f5"));
+
+            game.OpenMissionLibrary();
+            yield return null;
+            Assert.IsTrue(screen.LibraryVisible);
+            Assert.That(screen.ControlsHintText, Does.Contain("Backyard"));
 
             Assert.AreEqual(GameManager.MissionSelectTilesPerPage, screen.TileCapacity);
             Assert.AreEqual(GameManager.MissionSelectTilesPerPage, screen.ActiveTileCount,

@@ -12,7 +12,7 @@ Frenzy**, **Car Ride Chaos**, **Baby Bird Bedlam**, and **Gate Crash**. This qua
 presentation-only; deterministic mission modifiers use mission identity rather than selector
 position, so reordering does not retune the levels.
 
-### Family play assists (2027-01-01)
+### Family play assists (2027-01-01; Sue UX 2027-01-02)
 
 Session-scoped Comfort toggles make mixed-age nights kinder without rewriting missions:
 
@@ -20,14 +20,18 @@ Session-scoped Comfort toggles make mixed-age nights kinder without rewriting mi
   ranges, halved penalties, earlier struggle help, stronger travel assist. Pause → **PUPPY**.
 - **Buddy Pad** (default OFF on desktop; auto-ON for a single pad on Apple TV): one controller
   dual-stick split — L-stick+LB/LT = Cheddar, R-stick+RB/RT = Cocoa. Pause → **BUDDY PAD**.
-- **Family Night** playlist: press **LB / L1** (or **F10** in the Mac editor) on mission select to
-  run Backyard → Kitchen → Weenies → Walkies → Pee Break; **Next** (right shoulder / D-pad right)
-  keeps that order until the playlist finishes.
+- **Family Night** home CTA: cold start shows a big **Family Night** button (A starts Backyard →
+  Kitchen → Weenies → Walkies → Pee). **More Adventures** opens the library. LB / F10 still work.
+  After Pee Break, **Next** opens a Family Night Complete card (Play Again / Mission Select).
+- **Fridge scoreboard**: persistent best stars/scores per mission + Family Night aggregate
+  (`family-fridge-scoreboard.json`); shown on home and end cards with NEW FRIDGE RECORD highlights.
+- **Device glyphs**: Button Guide / briefing pad diagrams match Xbox / PlayStation / Switch /
+  keyboard labels for the connected device (Xbox: X bark / Y use).
 - **Apple TV**: `./scripts/install-to-appletv.sh` — see `docs/APPLE-TV.md`. Controller / Siri Remote
-  only; TV-safe HUD insets and larger fonts.
+  only; TV-safe HUD insets and larger fonts. End-card hints prefer A / RB / B when a pad is present.
 - Bark juice now pops a visible `BarkBurst` sprite (was silent visually).
 
-Host script: `docs/FAMILY-PLAY-GUIDE.md`.
+Host script: `docs/FAMILY-PLAY-GUIDE.md`. Sue retest: `docs/SUE-FAMILY-NIGHT-COUCH-RETEST.md`.
 
 For current global character art direction, read `docs/ART-DIRECTION.md`. Backyard Mission is the
 playable proof of that direction, not the only place the direction applies. For future external

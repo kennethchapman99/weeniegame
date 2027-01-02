@@ -42,6 +42,8 @@ These documents govern current decisions and work:
   diegetic-guidance rules for Unity scene readability passes.
 - [Family Showcase Manual Test](FAMILY-SHOWCASE-MANUAL-TEST.md) — host script, mission order,
   fallback plan, and acceptance checklist for the family-facing couch session.
+- [Sue Family Night Couch Retest](SUE-FAMILY-NIGHT-COUCH-RETEST.md) — short Ken+Sue checklist after
+  the Family Night home / fridge / glyph / Pee Break polish pass.
 - [Family Play Guide](FAMILY-PLAY-GUIDE.md) — how Ken plays with kids: Family Night, Puppy Mode,
   Buddy Pad, house rules, and challenge ideas.
 - [Apple TV](APPLE-TV.md) — tvOS one-time setup, Personal Team signing, and

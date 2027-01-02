@@ -63,7 +63,7 @@ namespace CheddarAndCocoa.Game
         };
 
         [Header("Mission selection")]
-        [SerializeField] private MissionVariant startingMission = MissionVariant.OperationPeeBreak;
+        [SerializeField] private MissionVariant startingMission = MissionVariant.BackyardRescue;
 
         private readonly ArenaMissionTuning _tuning = ArenaMissionTuning.CreateDefault();
         private readonly PlaytestEventLog _playtestLog = new PlaytestEventLog();
@@ -80,6 +80,7 @@ namespace CheddarAndCocoa.Game
         public bool MissionSelectVisible => CurrentFlow == FlowState.MissionSelect;
         public bool EndScreenVisible => CurrentFlow == FlowState.EndScreen;
         public bool SessionSummaryVisible => CurrentFlow == FlowState.SessionSummary;
+        public bool FamilyNightCompleteVisible => CurrentFlow == FlowState.FamilyNightComplete;
         public int MissionSelectOptionCount => MissionOrder.Length;
 
         // Mission select renders as a paged picture-tile grid (row-major, 4x3 per page). The grid
@@ -258,11 +259,27 @@ namespace CheddarAndCocoa.Game
         public string SelectedMissionRoleHint => BuildMissionDefinition(SelectedMissionVariant, _tuning).RoleHint;
         public string SelectedMissionReadinessLabel => MissionReadinessLabelFor(SelectedMissionVariant);
         public string SelectedMissionChallengeLabel => MissionChallengeLabelFor(SelectedMissionVariant);
-        public MissionVariant CouchTestFocusVariant => MissionVariant.OperationPeeBreak;
+        public MissionVariant CouchTestFocusVariant => MissionVariant.BackyardRescue;
         public string CouchTestFocusName => BuildMissionDefinition(CouchTestFocusVariant, _tuning).Name;
-        public string CouchTestFocusLabel => $"COUCH TEST FOCUS: {CouchTestFocusName} - press F5 / P / Y to highlight";
+        public string CouchTestFocusLabel =>
+            $"FAMILY START: {CouchTestFocusName} - A starts Family Night  •  More Adventures for the full grid";
         public string FamilyShowcaseShortcutLabel => "Showcase jumps: F7 Backyard | F6 Kitchen | F8 Weenies | F9 Walkies | F5 Pee";
         public string FamilyNightShortcutLabel => FamilyPlayAssist.FamilyNightShortcutLabel;
+        /// <summary>False = Family Night home CTA; true = full adventure library grid.</summary>
+        public bool MissionSelectLibraryOpen { get; private set; }
+        /// <summary>0 = Family Night CTA, 1 = More Adventures on the home screen.</summary>
+        public int MissionSelectHomeFocus { get; private set; }
+        public FridgeScoreboard Fridge { get; private set; }
+        public bool LastRoundWasFridgeRecord { get; private set; }
+        public bool LastFamilyNightWasFridgeRecord { get; private set; }
+        public int FamilyNightRunStars { get; private set; }
+        public int FamilyNightRunScore { get; private set; }
+        public string FamilyNightCompleteHeadline => "FAMILY NIGHT COMPLETE!";
+        public string FamilyNightCompleteSummary =>
+            $"You did it - Backyard → Kitchen → Weenies → Walkies → Pee Break.\n" +
+            $"Tonight: {FamilyNightRunStars}★  •  Score {FamilyNightRunScore}" +
+            (LastFamilyNightWasFridgeRecord ? "\nNEW FRIDGE RECORD!" : string.Empty) +
+            $"\n{Fridge?.HomeSummaryLine() ?? string.Empty}";
         public State Phase { get; private set; } = State.Intro;
         public bool IsGameOver => Phase == State.GameOver;
         public bool IsLevelClear => Phase == State.LevelClear;
@@ -328,7 +345,19 @@ namespace CheddarAndCocoa.Game
         public string EndRank { get; private set; } = "Needs More Bark";
         public string EndHeadlineLabel => !EndScreenVisible ? string.Empty : IsLevelClear ? "MISSION COMPLETE" : "MISSION FAILED";
         public string EndScoreLabel => !EndScreenVisible ? string.Empty : $"Score {Score}  |  Stars {StarRating}/3";
-        public string EndBestScoreLabel => !EndScreenVisible ? string.Empty : $"Best {BestScoreForMission(ActiveMissionVariant)}";
+        public string EndBestScoreLabel
+        {
+            get
+            {
+                if (!EndScreenVisible) return string.Empty;
+                int fridgeBest = Fridge != null ? Fridge.BestScore(ActiveMissionVariant) : 0;
+                int sessionBest = BestScoreForMission(ActiveMissionVariant);
+                int best = Mathf.Max(fridgeBest, sessionBest);
+                string record = LastRoundWasFridgeRecord ? "  •  NEW FRIDGE RECORD!" : string.Empty;
+                int fridgeStars = Fridge != null ? Fridge.BestStars(ActiveMissionVariant) : 0;
+                return $"Best {best}  |  Fridge {fridgeStars}★{record}";
+            }
+        }
         public string EndSummaryLabel { get; private set; } = string.Empty;
         public string EndReasonLabel { get; private set; } = string.Empty;
         public string EndChallengeLabel
@@ -786,6 +815,7 @@ namespace CheddarAndCocoa.Game
             MissionPropArtAttachment.SetDebugGeometryVisible(PlaytestOverlayVisible);
 
             _playtestLog.Clear();
+            Fridge = FridgeScoreboard.LoadDefault();
             GamepadPlayerInput.BuddyPadMode = BuddyPadEnabled;
             if (TvPresentation.IsAppleTvPlatform)
             {
@@ -1107,8 +1137,12 @@ namespace CheddarAndCocoa.Game
             if (familyIndex >= FamilyPlayAssist.FamilyNightOrder.Length - 1)
             {
                 FamilyNightActive = false;
+                if (Fridge != null)
+                    LastFamilyNightWasFridgeRecord = Fridge.RecordFamilyNightComplete(
+                        FamilyNightRunStars, FamilyNightRunScore);
                 LogPlaytestEvent(eventName, "FamilyNightComplete");
-                return false;
+                ShowFamilyNightComplete();
+                return true;
             }
 
             var next = FamilyPlayAssist.FamilyNightOrder[familyIndex + 1];
@@ -1212,6 +1246,11 @@ namespace CheddarAndCocoa.Game
         public void StartFamilyNight()
         {
             FamilyNightActive = true;
+            FamilyNightRunStars = 0;
+            FamilyNightRunScore = 0;
+            LastFamilyNightWasFridgeRecord = false;
+            MissionSelectLibraryOpen = false;
+            MissionSelectHomeFocus = 0;
             SelectMission(FamilyPlayAssist.FamilyNightOrder[0]);
             LogPlaytestEvent("FamilyNight", "started");
             StartSelectedMission();
@@ -1222,6 +1261,55 @@ namespace CheddarAndCocoa.Game
             FamilyNightActive = true;
             SelectMission(FamilyPlayAssist.FamilyNightOrder[0]);
             LogPlaytestEvent("FamilyNight", "highlighted");
+        }
+
+        public void OpenMissionLibrary()
+        {
+            MissionSelectLibraryOpen = true;
+            MissionSelectHomeFocus = 1;
+            // Never cold-start the library on Pee Break - land on Backyard (family opener).
+            SelectMission(CouchTestFocusVariant);
+            LogPlaytestEvent("MissionLibrary", "opened");
+        }
+
+        public void CloseMissionLibrary()
+        {
+            MissionSelectLibraryOpen = false;
+            MissionSelectHomeFocus = 0;
+            LogPlaytestEvent("MissionLibrary", "closed");
+        }
+
+        public void SetMissionSelectHomeFocus(int focus)
+        {
+            MissionSelectHomeFocus = Mathf.Clamp(focus, 0, 1);
+        }
+
+        public void ActivateMissionSelectHomeFocus()
+        {
+            if (MissionSelectHomeFocus == 0) StartFamilyNight();
+            else OpenMissionLibrary();
+        }
+
+        public void ShowFamilyNightComplete()
+        {
+            CurrentFlow = FlowState.FamilyNightComplete;
+            Phase = State.Intro;
+            Outcome = MissionOutcome.InProgress;
+            MissionBanner = FamilyNightCompleteHeadline;
+            LastCue = FamilyNightCompleteSummary;
+            LastFeedback = FeedbackKind.LevelClear;
+            DisableDogInputs();
+            HideObjectiveArrows();
+            HideInteractionRanges();
+            SetMissionObjectsActive(false);
+            RequestAudioCue(ArenaFeedbackCatalog.MissionWin);
+            LogPlaytestEvent("FamilyNightComplete", FamilyNightCompleteSummary);
+        }
+
+        public void ReplayFamilyNight()
+        {
+            RequestAudioCue(ArenaFeedbackCatalog.UiButtonConfirm);
+            StartFamilyNight();
         }
 
         /// <summary>
@@ -1323,18 +1411,22 @@ namespace CheddarAndCocoa.Game
         public int BestScoreForMission(MissionVariant variant)
         {
             int index = IndexOfMission(variant);
-            return index >= 0 && index < _sessionBestByMission.Length ? _sessionBestByMission[index] : 0;
+            int session = index >= 0 && index < _sessionBestByMission.Length ? _sessionBestByMission[index] : 0;
+            int fridge = Fridge != null ? Fridge.BestScore(variant) : 0;
+            return Mathf.Max(session, fridge);
         }
 
         public string MissionSelectStatusFor(MissionVariant variant)
         {
             int index = IndexOfMission(variant);
-            if (index < 0 || !_sessionCompletedMissions[index]) return "NEW";
+            string fridgeBit = Fridge != null ? Fridge.MissionFridgeLabel(variant) : "Fridge: —";
+            if (index < 0 || !_sessionCompletedMissions[index])
+                return fridgeBit.StartsWith("Fridge: —") ? "NEW" : $"NEW • {fridgeBit}";
 
             string result = _sessionFlawlessMissions[index]
                 ? "FLAWLESS"
                 : _sessionClearedMissions[index] ? "CLEARED" : "RETRY";
-            return $"{result} • BEST {_sessionBestByMission[index]}";
+            return $"{result} • BEST {BestScoreForMission(variant)} • {fridgeBit}";
         }
 
         public string MissionSelectDetailsFor(MissionVariant variant)
@@ -2889,6 +2981,7 @@ namespace CheddarAndCocoa.Game
                 bool next = false;
                 bool focus = false;
                 bool start = false;
+                bool back = false;
                 if (kb != null)
                 {
                     if (kb.digit1Key.wasPressedThisFrame) { StartMission(MissionVariant.BackyardRescue); return; }
@@ -2904,21 +2997,25 @@ namespace CheddarAndCocoa.Game
                     focus |= kb.f5Key.wasPressedThisFrame || kb.pKey.wasPressedThisFrame;
                     if (kb.f6Key.wasPressedThisFrame || kb.kKey.wasPressedThisFrame)
                     {
+                        OpenMissionLibrary();
                         SelectKitchenShowcaseMission();
                         return;
                     }
                     if (kb.f7Key.wasPressedThisFrame || kb.bKey.wasPressedThisFrame)
                     {
+                        OpenMissionLibrary();
                         SelectBackyardShowcaseMission();
                         return;
                     }
                     if (kb.f8Key.wasPressedThisFrame || kb.wKey.wasPressedThisFrame)
                     {
+                        OpenMissionLibrary();
                         SelectWeenieShowcaseMission();
                         return;
                     }
                     if (kb.f9Key.wasPressedThisFrame || kb.lKey.wasPressedThisFrame)
                     {
+                        OpenMissionLibrary();
                         SelectWalkiesShowcaseMission();
                         return;
                     }
@@ -2928,6 +3025,7 @@ namespace CheddarAndCocoa.Game
                     right |= kb.rightArrowKey.wasPressedThisFrame;
                     next |= kb.tabKey.wasPressedThisFrame;
                     start |= kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame;
+                    back |= kb.escapeKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame;
                 }
                 if (IsFamilyNightShortcutPressed(kb, pad))
                 {
@@ -2942,9 +3040,28 @@ namespace CheddarAndCocoa.Game
                     right |= pad.dpad.right.wasPressedThisFrame;
                     focus |= pad.buttonNorth.wasPressedThisFrame;
                     start |= pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame;
+                    back |= pad.buttonEast.wasPressedThisFrame || pad.selectButton.wasPressedThisFrame;
                     SampleMissionSelectStick(pad, ref up, ref down, ref left, ref right);
                 }
 
+                if (!MissionSelectLibraryOpen)
+                {
+                    if (up || left) SetMissionSelectHomeFocus(0);
+                    else if (down || right) SetMissionSelectHomeFocus(1);
+                    else if (start) ActivateMissionSelectHomeFocus();
+                    else if (focus)
+                    {
+                        OpenMissionLibrary();
+                        SelectCouchTestFocusMission();
+                    }
+                    return;
+                }
+
+                if (back)
+                {
+                    CloseMissionLibrary();
+                    return;
+                }
                 if (up) SelectMissionAbove();
                 else if (down) SelectMissionBelow();
                 else if (left) SelectMissionLeft();
@@ -2952,6 +3069,26 @@ namespace CheddarAndCocoa.Game
                 else if (next) SelectNextMission();
                 else if (focus) SelectCouchTestFocusMission();
                 else if (start) StartSelectedMission();
+                return;
+            }
+
+            if (FamilyNightCompleteVisible)
+            {
+                bool playAgain = false;
+                bool missionSelect = false;
+                if (kb != null)
+                {
+                    playAgain |= kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame;
+                    missionSelect |= kb.mKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.nKey.wasPressedThisFrame;
+                }
+                if (pad != null)
+                {
+                    playAgain |= pad.startButton.wasPressedThisFrame || pad.buttonSouth.wasPressedThisFrame;
+                    missionSelect |= pad.buttonEast.wasPressedThisFrame || pad.rightShoulder.wasPressedThisFrame ||
+                                     pad.selectButton.wasPressedThisFrame || pad.dpad.right.wasPressedThisFrame;
+                }
+                if (missionSelect) ReturnToMissionSelect();
+                else if (playAgain) ReplayFamilyNight();
                 return;
             }
 
@@ -3078,6 +3215,11 @@ namespace CheddarAndCocoa.Game
             _leadInRemaining = 0f;
             _briefingAwaitingAccept = false;
             CurrentFlow = FlowState.MissionSelect;
+            MissionSelectLibraryOpen = false;
+            MissionSelectHomeFocus = 0;
+            // Family home always highlights Backyard under the hood so opening More Adventures
+            // never lands on Pee Break as the cold-start selection.
+            SelectMission(CouchTestFocusVariant);
             Phase = State.Intro;
             Outcome = MissionOutcome.InProgress;
             TimeRemaining = 0f;
@@ -3144,6 +3286,7 @@ namespace CheddarAndCocoa.Game
             if (LastRoundFlawless) SessionFlawlessClears++;
             int missionIndex = IndexOfMission(_mission.Variant);
             LastRoundWasBest = false;
+            LastRoundWasFridgeRecord = false;
             if (missionIndex >= 0)
             {
                 bool playedBefore = _sessionCompletedMissions[missionIndex];
@@ -3155,6 +3298,16 @@ namespace CheddarAndCocoa.Game
                     LastRoundWasBest = playedBefore; // only a "new best" if there was a prior run to beat
                     _sessionBestByMission[missionIndex] = Score;
                 }
+            }
+            if (Fridge != null)
+            {
+                LastRoundWasFridgeRecord = Fridge.RecordMissionResult(
+                    _mission.Variant, Score, StarRating, EndRank, Outcome == MissionOutcome.Clear);
+            }
+            if (FamilyNightActive && Outcome == MissionOutcome.Clear)
+            {
+                FamilyNightRunStars += StarRating;
+                FamilyNightRunScore += Score;
             }
             if (Outcome == MissionOutcome.Failed && missionIndex >= 0) _sessionFailuresByMission[missionIndex]++;
             SessionUniqueMissionsCompleted = CountCompletedMissions();

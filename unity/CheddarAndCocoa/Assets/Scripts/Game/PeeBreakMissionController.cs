@@ -65,10 +65,10 @@ namespace CheddarAndCocoa.Game
         private const float ToyAmbientWobbleSeconds = 0.6f;
         // CF1.3 (finding #11, FAIL - "Nothing really funny happens" despite MISREADS 35): comedic
         // misread payoff tuning. Presentation-only - none of these feed Misreads/scoring/rank.
-        private const float MisreadOfferSeconds = 0.45f;
-        private const float MisreadOfferDistance = 1.5f;
-        private const float MisreadEscalatedOfferDistance = 2.4f;
-        private const float MisreadBubblePulseSeconds = 0.6f;
+        private const float MisreadOfferSeconds = 0.85f;
+        private const float MisreadOfferDistance = 1.9f;
+        private const float MisreadEscalatedOfferDistance = 2.8f;
+        private const float MisreadBubblePulseSeconds = 1.1f;
         // CF1.4 (finding #8b): one-shot beat-transition flourish tuning. Presentation-only, same
         // as the CF1.3 tuning above - this never feeds Misreads/scoring/rank/beat progression.
         private const float BeatTransitionOhBubbleSeconds = 0.6f;
@@ -77,7 +77,7 @@ namespace CheddarAndCocoa.Game
         // Beat.ChargerGambit (_beatIndex == 2, post-increment) is already a natural one-shot event
         // inside AdvanceBeat(), so this only controls how long the banner/pulse stay up, not a
         // re-trigger guard.
-        private const float RoleFlipBannerSeconds = 1.1f;
+        private const float RoleFlipBannerSeconds = 2.4f;
         public const float OpeningExplainerDurationSeconds = 10.042f;
         public const string OpeningComprehensionCorrectionLabel = "TEENAGER COMPREHENSION";
         private const float OpeningExplainerSafetyTimeoutSeconds = 18f;
@@ -140,6 +140,9 @@ namespace CheddarAndCocoa.Game
         private GameObject _straySockB;
         private GameObject _phoneNotificationPing;
         private GameObject _doorMat;
+        /// <summary>Floor stare pad in front of the door - never parented to the tall door art.</summary>
+        private GameObject _doorStarePad;
+        private TextMesh _doorStareLabel;
         private GameObject _shoeLeft;
         private GameObject _shoeRight;
         private GameObject _cheddarUrgencyCue;
@@ -324,18 +327,12 @@ namespace CheddarAndCocoa.Game
         public SocialStimulus Required => _beatIndex < RequiredByBeat.Length ? RequiredByBeat[_beatIndex] : SocialStimulus.None;
         public Vector2 DoorPosition => _doorPosition;
         /// <summary>
-        /// CF1.6 (finding #6, captures/2026-07-20/pee-break-door-stare-wall-climb.png): "It's
-        /// weird that the door stare has to happen by climbing up the wall?" _doorPosition above
-        /// is the door ART's own center - the door is drawn tall against the back wall (scale
-        /// (x, 4, 1)), so standing within StationRange of its center visually read as climbing it.
-        /// _doorMat is the existing doormat child built in BuildScene() (local Y offset -0.62
-        /// against the door's fixed Y-scale of 4, unaffected by the door's open/closed X-scale
-        /// swap), so its world position already sits at the door's visual base with no extra
-        /// math needed - Unity resolves the child transform every frame _door's own position is
-        /// set in UpdateScene(). This is the new anchor for the stare stimulus and related
-        /// gameplay checks; the door ART itself stays exactly where it was.
+        /// Sue-readable door stare: a dedicated floor pad in front of the door (not the tall door
+        /// art center, and not a child that can still look like wall-climbing). Falls back to the
+        /// doormat if the pad is missing in older test fixtures.
         /// </summary>
-        public Vector2 DoorStareAnchor => _doorMat.transform.position;
+        public Vector2 DoorStareAnchor =>
+            _doorStarePad != null ? (Vector2)_doorStarePad.transform.position : (Vector2)_doorMat.transform.position;
         public Vector2 LeashPosition => _leashPosition;
         public Vector2 HallwayPosition => _hallwayPosition;
         public Vector2 ChargerPosition => _chargerPosition;
@@ -536,16 +533,18 @@ namespace CheddarAndCocoa.Game
             {
                 case Beat.DoorStare:
                     // CF1.6: guide Cocoa's arrow/beacon/breadcrumb to the floor anchor, not up the
-                    // door art itself (_doorMat is a real GameObject/Transform, same as _door).
-                    target = cheddar ? _cheddarCoach.transform : _doorMat.transform;
+                    target = cheddar ? _cheddarCoach.transform
+                        : (_doorStarePad != null ? _doorStarePad.transform : _doorMat.transform);
                     copy = cheddar ? "WATCH COCOA / NO BARK" : "HOLD DOOR STARE";
                     break;
                 case Beat.LeashMessage:
-                    target = cheddar ? _leash.transform : _doorMat.transform;
+                    target = cheddar ? _leash.transform
+                        : (_doorStarePad != null ? _doorStarePad.transform : _doorMat.transform);
                     copy = cheddar ? "PRESENT LEASH" : "HOLD DOOR STARE";
                     break;
                 case Beat.UnitedBark:
-                    target = cheddar ? _leash.transform : _doorMat.transform;
+                    target = cheddar ? _leash.transform
+                        : (_doorStarePad != null ? _doorStarePad.transform : _doorMat.transform);
                     copy = cheddar ? "LEASH + BARK!" : "STARE + BARK!";
                     break;
                 case Beat.ChargerGambit:
@@ -717,12 +716,17 @@ namespace CheddarAndCocoa.Game
                 Misreads += added;
                 _beatMisreadsSeen = _puzzle.Misreads;
                 string wrongThing = Misreads % 3 == 1 ? "TENNIS BALL?" : Misreads % 3 == 2 ? "BLANKET?" : "DINNER?";
-                _context.SetCue($"Teenager misunderstood: {wrongThing} Funny, but not outside. Reset the marked jobs.");
+                string funnyLine = Misreads % 3 == 1
+                    ? "Teen: \"Fetch?\"  Dogs: \"OUTSIDE.\""
+                    : Misreads % 3 == 2
+                        ? "Teen: \"Nap time?\"  Dogs: \"PEE TIME.\""
+                        : "Teen: \"Snack?\"  Dogs: \"DOOR.\"";
+                _context.SetCue($"{funnyLine}  {wrongThing} Reset the marked jobs - still funny, still not outside.");
                 _context.SetJuice(GameManager.JuiceFeedbackKind.WarningMiss, $"MISREAD: {wrongThing}");
-                _context.SpawnWorldPop(_teenager.transform.position, wrongThing, new Color(1f, 0.55f, 0.35f));
-                // CF1.3: comedic payoff, presentation-only. _beatMisreadsSeen already IS the
-                // per-beat misread count (ConfigureBeat()/_puzzle.Configure() both reset it every
-                // beat change), so 3+ here means the SAME beat, not the whole run.
+                _context.SpawnWorldPop(_teenager.transform.position + new Vector3(0f, 1.6f, 0f),
+                    wrongThing, new Color(1f, 0.55f, 0.35f));
+                _context.SpawnWorldPop(_teenager.transform.position + new Vector3(0.8f, 0.4f, 0f),
+                    funnyLine, new Color(1f, 0.85f, 0.45f));
                 bool escalated = _beatMisreadsSeen >= 3;
                 TriggerMisreadGag(escalated);
                 // ScorePenalty stays the LAST audio cue requested in this block so LastAudioCueRequested
@@ -842,17 +846,27 @@ namespace CheddarAndCocoa.Game
             {
                 RoleFlipSignalCount++;
                 _roleFlipBannerUntil = _context.Now() + RoleFlipBannerSeconds;
-                _context.SetJuice(GameManager.JuiceFeedbackKind.SuccessPop, "NEW JOBS - SWAP!");
+                _context.SetCue("SWAP JOBS! Cheddar blocks the hallway. Cocoa unplugs the charger.");
+                _context.SetJuice(GameManager.JuiceFeedbackKind.SuccessPop, "SWAP JOBS!");
+                _context.SpawnWorldPop(_teenager.transform.position + new Vector3(0f, 2.2f, 0f),
+                    "SWAP JOBS!", new Color(1f, 0.92f, 0.35f));
                 int cheddarIndex = _context.IndexOfDog(DogId.Cheddar);
                 int cocoaIndex = _context.IndexOfDog(DogId.Cocoa);
                 if (cheddarIndex >= 0 && _context.Dogs[cheddarIndex] != null)
+                {
                     _context.SpawnWorldPop(_context.Dogs[cheddarIndex].transform.position + new Vector3(0f, 1.1f, 0f),
-                        "CHEDDAR: NEW JOB - BLOCK HALLWAY!", RoleFlipCheddarColor);
+                        "CHEDDAR → BLOCK HALLWAY!", RoleFlipCheddarColor);
+                    _context.Pulse(_context.Dogs[cheddarIndex].gameObject, 0.55f);
+                }
                 if (cocoaIndex >= 0 && _context.Dogs[cocoaIndex] != null)
+                {
                     _context.SpawnWorldPop(_context.Dogs[cocoaIndex].transform.position + new Vector3(0f, 1.1f, 0f),
-                        "COCOA: NEW JOB - UNPLUG CHARGER!", RoleFlipCocoaColor);
+                        "COCOA → UNPLUG CHARGER!", RoleFlipCocoaColor);
+                    _context.Pulse(_context.Dogs[cocoaIndex].gameObject, 0.55f);
+                }
                 _context.RequestAudioCue(ArenaFeedbackCatalog.HandoffChimeCheddar);
                 _context.RequestAudioCue(ArenaFeedbackCatalog.HandoffChimeCocoa);
+                _context.RequestRumble("pee_break_role_flip", 0.35f, 0.55f, 0.22f);
                 _context.LogEvent("PeeBreakRoleFlip", "beat 3 simultaneous role flip presented");
             }
         }
@@ -939,7 +953,9 @@ namespace CheddarAndCocoa.Game
             _openSunbeam = NewSignalScenery("PeeBreakOpenSunbeam", new Color(1f, 0.9f, 0.35f, 0.55f), new Vector3(5.5f, 3.4f, 1f), 1);
             _leashHook = NewScenery("PeeBreakLeashHook", new Color(0.78f, 0.78f, 0.7f), new Vector3(0.7f, 0.7f, 1f), 1);
             _hallwayRug = NewSignalScenery("PeeBreakHallwayRug", new Color(0.92f, 0.42f, 0.18f, 0.26f), new Vector3(4.2f, 2.1f, 1f), -1);
-            _door = NewMarker("PeeBreakDoor", new Color(1f, 0.82f, 0.3f), "DOOR - COCOA STARES", new Vector3(2.4f, 4f, 1f), out _doorLabel);
+            _door = NewMarker("PeeBreakDoor", new Color(1f, 0.82f, 0.3f), "FRONT DOOR", new Vector3(2.4f, 4f, 1f), out _doorLabel);
+            _doorStarePad = NewMarker("PeeBreakDoorStarePad", new Color(0.35f, 0.95f, 0.55f),
+                "DOOR STARE SPOT\n(ON THE FLOOR)", new Vector3(2.4f, 1.15f, 1f), out _doorStareLabel);
             _leash = NewMarker("PeeBreakLeash", new Color(0.3f, 0.9f, 1f), "LEASH - CHEDDAR PRESENTS", Vector3.one * 1.4f, out _leashLabel);
             _hallway = NewMarker("PeeBreakHallwayBlock", new Color(1f, 0.58f, 0.25f), "HALLWAY - CHEDDAR BLOCKS", Vector3.one * 2.6f, out _hallwayLabel);
             _charger = NewMarker("PeeBreakCharger", new Color(0.75f, 0.45f, 1f), "CHARGER - COCOA UNPLUGS", Vector3.one * 1.5f, out _chargerLabel);
@@ -1348,7 +1364,7 @@ namespace CheddarAndCocoa.Game
                 _roomFloor, _roomWall, _roomWoodFloor, _roomBaseboard, _livingRoomArt, _successRoomArt, _roomWindowArt,
                 _roomWindowTop, _roomWindowBottom, _roomWindowLeft, _roomWindowRight,
                 _couchBack, _couchSeat, _sideTable, _phoneGlow, _chargerCord, _doorFrame, _closedDoorSlab, _openSunbeam,
-                _leashHook, _hallwayRug, _door, _leash, _hallway, _charger, _cheddarCoach, _teenager, _phone,
+                _leashHook, _hallwayRug, _door, _doorStarePad, _leash, _hallway, _charger, _cheddarCoach, _teenager, _phone,
                 _bladderMeter, _misreadProp, _misreadAccent, _cheddarUrgencyCue, _cocoaUrgencyCue,
                 _cheddarRoleFlipPulse, _cocoaRoleFlipPulse,
                 _couchArt, _teenagerArt, _phoneArt, _openDoorArt,
@@ -1394,6 +1410,9 @@ namespace CheddarAndCocoa.Game
             _leashHook.transform.position = _leashPosition + new Vector2(-0.45f, 1.05f);
             _hallwayRug.transform.position = _hallwayPosition;
             _door.transform.position = _doorPosition;
+            // Floor pad sits clearly in front of the tall door so Cocoa never looks wall-climbing.
+            if (_doorStarePad != null)
+                _doorStarePad.transform.position = _doorPosition + new Vector2(-1.55f, -3.15f);
             _leash.transform.position = _leashPosition;
             _cheddarCoach.transform.position = _cheddarCoachPosition;
             _hallway.transform.position = _hallwayPosition;
@@ -1411,7 +1430,7 @@ namespace CheddarAndCocoa.Game
             UpdateDoorStarePose(cocoaAtDoor);
             // Distance signal: each beat's required stations raise a command badge until their dog
             // is actually holding the spot (held is the resolved state, like the escape gap).
-            ActorSignalBadge.SetStationSignal(_door,
+            ActorSignalBadge.SetStationSignal(_doorStarePad != null ? _doorStarePad : _door,
                 !DoorOpen && (_beatIndex == 0 || _beatIndex == 1 || _beatIndex == 3) && !cocoaAtDoor);
             ActorSignalBadge.SetStationSignal(_cheddarCoach, !DoorOpen && _beatIndex == 0 && !cheddarAtCoach);
             ActorSignalBadge.SetStationSignal(_leash,
@@ -1604,12 +1623,14 @@ namespace CheddarAndCocoa.Game
             UpdateRoleFlipPulse(DogId.Cheddar, _cheddarRoleFlipPulse, 0f);
             UpdateRoleFlipPulse(DogId.Cocoa, _cocoaRoleFlipPulse, 1.4f);
             if (_doorLabel != null)
-                _doorLabel.text = DoorOpen ? "DOOR OPEN"
-                    : CurrentBeat == Beat.ChargerGambit ? "DOOR WAITING"
-                    : CurrentBeat == Beat.UnitedBark && cocoaAtDoor && !cheddarAtLeash ? "COCOA STARE LOCKED\nNEEDS CHEDDAR LEASH"
-                    : CurrentBeat == Beat.UnitedBark && cocoaAtDoor && cheddarAtLeash ? "COCOA STARE LOCKED\nBARK TOGETHER"
-                    : CurrentBeat == Beat.LeashMessage && cocoaAtDoor && !cheddarAtLeash ? "COCOA STARE LOCKED\nNEEDS CHEDDAR LEASH"
-                    : cocoaAtDoor ? "COCOA STARE LOCKED" : "COCOA STAND HERE\nDOOR STARE";
+                _doorLabel.text = DoorOpen ? "DOOR OPEN" : "FRONT DOOR";
+            if (_doorStareLabel != null)
+                _doorStareLabel.text = DoorOpen ? "OUTSIDE!"
+                    : CurrentBeat == Beat.ChargerGambit ? "STARE PAD WAITING"
+                    : CurrentBeat == Beat.UnitedBark && cocoaAtDoor && !cheddarAtLeash ? "COCOA ON STARE PAD\nNEEDS CHEDDAR LEASH"
+                    : CurrentBeat == Beat.UnitedBark && cocoaAtDoor && cheddarAtLeash ? "COCOA ON STARE PAD\nBARK TOGETHER"
+                    : CurrentBeat == Beat.LeashMessage && cocoaAtDoor && !cheddarAtLeash ? "COCOA ON STARE PAD\nNEEDS CHEDDAR LEASH"
+                    : cocoaAtDoor ? "COCOA ON STARE PAD" : "COCOA STAND HERE\nFLOOR STARE PAD";
             if (_leashLabel != null)
                 _leashLabel.text = CurrentBeat == Beat.LeashMessage && cheddarAtLeash && !cocoaAtDoor ? "CHEDDAR LEASH READY\nNEEDS COCOA STARE"
                     : CurrentBeat == Beat.UnitedBark && cheddarAtLeash && !cocoaAtDoor ? "CHEDDAR LEASH READY\nNEEDS COCOA STARE"
@@ -1702,7 +1723,8 @@ namespace CheddarAndCocoa.Game
             // keyed to the old _doorPosition, the label could hide right as a dog stands exactly
             // where the (now grounded) stare actually registers - PromptRange (2.6) is close
             // enough to the anchor/center gap (~2.48) that the two could disagree at the edges.
-            SetMarkerPrompt(_door, _doorLabel, doorRelevant && (debug || AnyDogNear(DoorStareAnchor)));
+            SetMarkerPrompt(_door, _doorLabel, debug || (DoorOpen && AnyDogNear(_doorPosition)));
+            SetMarkerPrompt(_doorStarePad, _doorStareLabel, doorRelevant && (debug || AnyDogNear(DoorStareAnchor)));
             SetMarkerPrompt(_leash, _leashLabel, !DoorOpen && (_beatIndex == 1 || _beatIndex == 3) && (debug || AnyDogNear(_leashPosition)));
             SetMarkerPrompt(_cheddarCoach, _cheddarCoachLabel, !DoorOpen && _beatIndex == 0 && (debug || AnyDogNear(_cheddarCoachPosition)));
             SetMarkerPrompt(_hallway, _hallwayLabel, !DoorOpen && _beatIndex == 2 && (debug || AnyDogNear(_hallwayPosition)));
@@ -1786,8 +1808,10 @@ namespace CheddarAndCocoa.Game
             int cocoa = _context.IndexOfDog(DogId.Cocoa);
             if (cocoa < 0 || _context.Dogs == null || cocoa >= _context.Dogs.Length || _context.Dogs[cocoa] == null) return;
             if (_context.DogFeedback == null || cocoa >= _context.DogFeedback.Length || _context.DogFeedback[cocoa] == null) return;
-            Vector2 faceDoor = _doorPosition - (Vector2)_context.Dogs[cocoa].transform.position;
-            _context.DogFeedback[cocoa].ShowGuidanceNudge(faceDoor);
+            // Face the teenager across the room, not up the door slab - keeps the pose reading as
+            // a floor stare instead of a wall climb.
+            Vector2 faceTeen = (Vector2)_teenager.transform.position - (Vector2)_context.Dogs[cocoa].transform.position;
+            _context.DogFeedback[cocoa].ShowGuidanceNudge(faceTeen);
         }
 
         private void UpdateTeenPresentationState(bool cocoaAtDoor, bool cheddarAtLeash, bool cheddarAtHallway, bool cocoaAtCharger)

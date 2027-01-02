@@ -34,13 +34,16 @@ Free Personal Team installs expire about every **7 days** — just re-run that c
 2. Open `Assets/Scenes/ArenaScene.unity` and press **Play**.
 3. Or launch a packaged build: `unity/builds/dev/CheddarAndCocoa-Arena.app` (macOS).
 
-Cold start lands on the mission picker. **Puppy Mode defaults ON** (longer clocks, softer
+Cold start lands on the **Family Night home** (big Family Night button; A starts Backyard → … → Pee).
+**More Adventures** opens the full library. **Puppy Mode defaults ON** (longer clocks, softer
 hazards, wider bark ranges, earlier help). Turn it off later in Pause → **PUPPY** for teens/adults
 who want the sharper challenge. On Apple TV, Buddy Pad auto-enables when only one pad is paired.
+The **fridge** line shows persistent family bests across nights.
 
 ## Best first night (Family Night)
 
-On Apple TV press **LB / L1**. On the Mac editor, **F10** or **LB** also works. Keep Puppy Mode on:
+Press **A** on the Family Night button (default focus). On Apple TV **LB / L1** still works; on the
+Mac editor, **F10** / **LB** also work. Keep Puppy Mode on:
 
 | Order | Mission | Who should play what | Why |
 | --- | --- | --- | --- |
@@ -50,20 +53,22 @@ On Apple TV press **LB / L1**. On the Mac editor, **F10** or **LB** also works. 
 | 4 | **Walkies on the Leash** | Adults take the harder timing if kids are small | Leash tug comedy |
 | 5 | **Operation Pee Break** | Teens love the phone-teen joke; younger kids still help bark | Personal finale |
 
-Stop while they still want **one more round**. After each clear, press **Next** — Family Night
-keeps the playlist order automatically.
+Stop while they still want **one more round**. After each clear, press **Next** (RB) — Family Night
+keeps the playlist order automatically. After Pee Break, the **Family Night Complete** card offers
+**Play Again**.
 
 ## Controllers
 
 Everything on Apple TV (menus, mission picker, Pause toggles, Family Night, Next) is controller /
-Siri Remote only — no keyboard or mouse.
+Siri Remote only — no keyboard or mouse. On-screen glyphs match the connected pad.
 
 ### Ideal: two pads (true couch co-op)
 
 - **P1 / left pad → Cheddar** (golden chaos puppy)
 - **P2 / right pad → Cocoa** (chocolate spot queen)
-- Left stick moves · **Y** bark · **X** interact · **A** jump · **B** wrestle
-- **LB** starts Family Night · **Start** pauses · stick/D-pad navigates UI · **A** confirms
+- Left stick moves · west face = bark · north face = interact · east = jump · south = wrestle
+- **Xbox stickers:** **X** bark · **Y** interact · **B** jump · **A** wrestle
+- **A** on home starts Family Night · **LB** also starts it · **Start** pauses · stick/D-pad navigates
 
 ### Only one pad: Buddy Pad
 
@@ -78,6 +83,10 @@ On Apple TV this turns on automatically for a single pad. Otherwise Pause → **
 Touch surface = stick/D-pad · click = **A** · Menu = back / leave from mission select.
 
 Mac editor only: WASD+Space/E for Cheddar, Arrows+Enter/R-Shift for Cocoa (Slash jump, Quote wrestle).
+
+### End cards (TV-native)
+
+With a pad connected: **A / Start** Replay · **RB** Next · **B / Menu** Mission Select.
 
 ## House rules that make it funnier
 
